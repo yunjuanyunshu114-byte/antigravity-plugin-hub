@@ -1,0 +1,18 @@
+{
+  "id": "hello-badge",
+  "displayName": "Hello 状态徽章",
+  "version": "1.0.0",
+  "description": "示例原生插件：在右下角展示可自定义文字与强调色的状态徽章，支持热开关与设置热更新。",
+  "author": "Antigravity Plugin Hub",
+  "renderer": "renderer.js",
+  "styles": "styles.css",
+  "slot": "bottom-right",
+  "settingsSchema": [
+    { "key": "label", "label": "徽章文本", "type": "string", "default": "Hub 在线" },
+    { "key": "accentColor", "label": "强调色 (CSS)", "type": "string", "default": "#7c3aed" }
+  ],
+  "defaultSettings": {
+    "label": "Hub 在线",
+    "accentColor": "#7c3aed"
+  }
+}

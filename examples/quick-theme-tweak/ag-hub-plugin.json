@@ -1,0 +1,16 @@
+{
+  "id": "quick-theme-tweak",
+  "displayName": "快捷显示微调胶囊",
+  "version": "1.0.0",
+  "description": "示例原生插件：同样申请 bottom-right 槽位，用于验证 Hub 槽位协调器自动错位堆叠与多插件无冲突并发。",
+  "author": "Antigravity Plugin Hub",
+  "renderer": "renderer.js",
+  "styles": "styles.css",
+  "slot": "bottom-right",
+  "settingsSchema": [
+    { "key": "compactMode", "label": "紧凑显示", "type": "boolean", "default": true }
+  ],
+  "defaultSettings": {
+    "compactMode": true
+  }
+}

@@ -1,0 +1,12 @@
+.ag-hello-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #7c3aed;
+  background: rgba(17, 20, 30, 0.88);
+  color: #f8fafc;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}

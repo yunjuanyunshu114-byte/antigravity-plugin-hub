@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity 插件管理中心 · Plugin Hub</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      --bg-primary: var(--color-background-primary, #0f121a);
+      --bg-secondary: var(--color-background-secondary, #171c28);
+      --bg-tertiary: var(--color-background-tertiary, #202738);
+      --text-primary: var(--color-text-primary, #f1f5f9);
+      --text-secondary: var(--color-text-secondary, #94a3b8);
+      --border-color: var(--color-border-primary, rgba(148, 163, 184, 0.22));
+      --accent: #7c3aed;
+      --accent-soft: rgba(124, 58, 237, 0.16);
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --font-sans: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 14px 18px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #fff;
+      font-weight: 700;
+    }
+    .brand-title { font-size: 15px; font-weight: 700; }
+    .brand-sub { font-size: 11px; color: var(--text-secondary); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      background: var(--bg-tertiary);
+    }
+    .pill.ok { border-color: rgba(16,185,129,0.45); color: #34d399; background: rgba(16,185,129,0.12); }
+    .pill.warn { border-color: rgba(245,158,11,0.45); color: #fbbf24; background: rgba(245,158,11,0.12); }
+    .pill.err { border-color: rgba(239,68,68,0.45); color: #f87171; background: rgba(239,68,68,0.12); }
+
+    nav.tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 18px 0;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      overflow-x: auto;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--accent);
+    }
+
+    main {
+      flex: 1;
+      padding: 16px 18px 28px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input[type="text"], input[type="number"], textarea, select {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    button.btn {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    button.btn:hover { filter: brightness(1.12); }
+    button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.btn.danger { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 11px;
+      padding: 13px 15px;
+      margin-bottom: 10px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .plugin-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .badge {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+    }
+    .badge.ok { color: #34d399; border-color: rgba(16,185,129,0.4); }
+    .badge.warn { color: #fbbf24; border-color: rgba(245,158,11,0.4); }
+    .badge.err { color: #f87171; border-color: rgba(239,68,68,0.4); }
+    .badge.accent { color: #c4b5fd; border-color: rgba(139,92,246,0.45); background: var(--accent-soft); }
+
+    .muted { color: var(--text-secondary); font-size: 12px; }
+    .plugin-desc { margin: 6px 0 8px; color: var(--text-secondary); font-size: 12.5px; }
+    .plugin-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-secondary); }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 21px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #334155;
+      border-radius: 999px;
+      transition: .18s;
+    }
+    .slider:before {
+      content: "";
+      position: absolute;
+      width: 15px;
+      height: 15px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: .18s;
+    }
+    .switch input:checked + .slider { background: var(--ok); }
+    .switch input:checked + .slider:before { transform: translateX(17px); }
+
+    .dropzone {
+      border: 2px dashed var(--border-color);
+      border-radius: 12px;
+      padding: 26px;
+      text-align: center;
+      background: rgba(124,58,237,0.04);
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 9999;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      max-width: 380px;
+      display: none;
+    }
+    .toast.show { display: block; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9990;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(560px, 92vw);
+      max-height: 84vh;
+      overflow: auto;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+
+    pre.log-box {
+      background: #090b10;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px;
+      max-height: 320px;
+      overflow: auto;
+      font-size: 11.5px;
+      font-family: ui-monospace, Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    code {
+      background: var(--bg-tertiary);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🧩</div>
+      <div>
+        <div class="brand-title">Antigravity 插件管理中心</div>
+        <div class="brand-sub" id="hub-home-label">正在连接 Plugin Hub 服务...</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="core-status-pill" class="pill">检测中...</span>
+      <button id="btn-header-repair" class="btn primary" style="display:none">⚡ 一键应用/修复核心</button>
+      <button id="btn-refresh-all" class="btn">🔄 刷新</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="plugins">已安装插件 (<span id="count-plugins">0</span>)</button>
+    <button class="tab-btn" data-tab="install">安装插件</button>
+    <button class="tab-btn" data-tab="conflicts">冲突与日志 (<span id="count-conflicts">0</span>)</button>
+    <button class="tab-btn" data-tab="core">核心与更新守护</button>
+  </nav>
+
+  <main>
+    <!-- Tab 1: Installed Plugins -->
+    <section id="tab-plugins" class="panel active">
+      <div class="toolbar">
+        <input id="plugin-search" type="text" placeholder="搜索插件名称、ID 或描述..." style="flex:1;min-width:200px" />
+        <select id="plugin-type-filter">
+          <option value="all">全部类型</option>
+          <option value="hub-native">Hub 原生插件</option>
+          <option value="legacy-hud">传统 HUD 适配</option>
+          <option value="legacy-i18n">本地化补丁</option>
+          <option value="legacy-patch">ASAR 静态补丁</option>
+          <option value="antigravity-standard">标准 Antigravity 插件</option>
+        </select>
+      </div>
+      <div id="plugins-list"></div>
+    </section>
+
+    <!-- Tab 2: Install Plugins -->
+    <section id="tab-install" class="panel">
+      <div class="card">
+        <div class="plugin-title">📦 上传插件压缩包 (.zip)</div>
+        <p class="muted">支持 Hub 原生插件、传统 <code>app.asar</code> 补丁项目、<code>gemini-neko-cockpit</code> 类 HUD 插件或 GitHub 下载的 ZIP 包。</p>
+        <div id="zip-dropzone" class="dropzone">
+          <div style="font-size:22px;margin-bottom:6px">📥</div>
+          <div><strong>点击选择</strong>或将 <code>.zip</code> 插件压缩包拖拽到这里</div>
+          <div class="muted" style="margin-top:4px">导入前自动预览清单与冲突分析</div>
+          <input id="zip-file-input" type="file" accept=".zip" style="display:none" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="plugin-title">📁 从本地文件夹导入</div>
+          <p class="muted">输入已解压插件或仓库的绝对路径：</p>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="local-path-input" type="text" placeholder="例如：D:\Plugins\my-plugin" style="flex:1" />
+            <button id="btn-preview-local" class="btn">预览</button>
+            <button id="btn-install-local" class="btn primary">安装</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="plugin-title">🌐 从 GitHub / URL 安装</div>
+          <p class="muted">输入 GitHub 仓库地址或直链 <code>.zip</code> HTTPS URL：</p>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="url-input" type="text" placeholder="https://github.com/owner/repo" style="flex:1" />
+            <button id="btn-install-url" class="btn primary">下载并安装</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="preview-box" class="card" style="display:none"></div>
+
+      <div class="card">
+        <div class="plugin-title">✨ 内置示例插件（一键体验多插件共跑与防重叠）</div>
+        <p class="muted">两个示例均申请右下角 <code>bottom-right</code> 槽位，可直接验证 Hub 的自动错位排布与实时热切换。</p>
+        <div id="examples-list" class="grid-2" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Conflicts & Logs -->
+    <section id="tab-conflicts" class="panel">
+      <div class="card">
+        <div class="plugin-title">🛡️ 冲突诊断报告</div>
+        <div id="conflicts-container" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card">
+        <div class="plugin-title">📐 界面槽位占用分布</div>
+        <div id="slots-container" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="plugin-title">📜 运行时隔离日志</div>
+          <div style="display:flex;gap:8px">
+            <select id="log-plugin-filter"><option value="">全部插件</option></select>
+            <button id="btn-refresh-logs" class="btn">刷新日志</button>
+          </div>
+        </div>
+        <pre id="logs-viewer" class="log-box" style="margin-top:10px">暂无日志</pre>
+      </div>
+    </section>
+
+    <!-- Tab 4: Core & Update Guardian -->
+    <section id="tab-core" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="plugin-title">🧬 app.asar 单口引导层状态</div>
+            <div class="muted" id="core-asar-path">未检测到 Antigravity resources/app.asar</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="btn-core-check" class="btn">🔍 立即检测更新</button>
+            <button id="btn-core-patch" class="btn primary">🔧 重建并应用核心引导</button>
+            <button id="btn-core-apply-staged" class="btn" style="display:none">📦 应用暂存补丁</button>
+          </div>
+        </div>
+        <div id="core-details" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <div class="plugin-title">🛡️ 更新免重装守护设置</div>
+        <p class="muted">当 Antigravity 客户端官方升级覆盖 <code>app.asar</code> 时，Hub 后台守护会自动备份新版原包、暂存引导层并在客户端关闭时无缝自动恢复，您的所有插件和配置均保存在外部目录中，无需重新安装。</p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+            <span>检测到 Antigravity 更新后自动暂存并在退出时恢复核心引导</span>
+            <label class="switch">
+              <input id="toggle-auto-reapply" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+            <span>核心安全模式（仅保留管理器，暂停加载所有第三方插件）</span>
+            <label class="switch">
+              <input id="toggle-safe-mode" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="plugin-title">🗂️ 原版 app.asar 备份与更新历史</div>
+        <div id="backups-list" style="margin-top:8px"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Settings Modal -->
+<div id="settings-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="card-header" style="margin-bottom:10px">
+      <div class="plugin-title" id="settings-modal-title">插件设置</div>
+      <button id="btn-close-settings" class="btn">✕</button>
+    </div>
+    <div id="settings-modal-body"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button id="btn-cancel-settings" class="btn">取消</button>
+      <button id="btn-save-settings" class="btn primary">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+  const params = new URLSearchParams(window.location.search);
+  const boot = window.__SIDECAR_BOOT__ || {};
+  const token = params.get('token') || boot.token || (window.sidecar && window.sidecar.token) || '';
+
+  const state = {
+    status: null,
+    plugins: [],
+    conflicts: null,
+    logs: [],
+    editingPluginId: null
+  };
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(msg, isErr) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.borderColor = isErr ? 'rgba(239,68,68,0.6)' : 'rgba(16,185,129,0.5)';
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 4200);
+  }
+
+  async function api(path, options = {}) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+    if (token) headers['X-Sidecar-Token'] = token;
+    const res = await fetch(path, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || ('请求失败: ' + res.status));
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  const TYPE_LABELS = {
+    'hub-native': 'Hub 原生插件',
+    'legacy-hud': '传统 HUD 适配',
+    'legacy-i18n': '本地化补丁',
+    'legacy-patch': 'ASAR 静态补丁',
+    'antigravity-standard': '标准 Antigravity 插件'
+  };
+
+  function statusBadge(p) {
+    if (!p.enabled) return '<span class="badge">已禁用</span>';
+    if (p.runtimeStatus === 'active') return '<span class="badge ok">运行中</span>';
+    if (p.runtimeStatus === 'error') return '<span class="badge err">加载异常</span>';
+    if (p.runtimeStatus === 'skipped_safe_mode') return '<span class="badge warn">安全模式跳过</span>';
+    return '<span class="badge warn">待生效 / 就绪</span>';
+  }
+
+  function renderHeader() {
+    const s = state.status;
+    if (!s) return;
+    document.getElementById('hub-home-label').textContent = '数据仓库: ' + s.hubHome;
+    const pill = document.getElementById('core-status-pill');
+    const repairBtn = document.getElementById('btn-header-repair');
+
+    if (s.safeMode) {
+      pill.className = 'pill warn';
+      pill.textContent = '🛡️ 安全模式已开启';
+      repairBtn.style.display = 'none';
+    } else if (!s.asarStatus || !s.asarStatus.exists) {
+      pill.className = 'pill warn';
+      pill.textContent = '未定位到 app.asar';
+      repairBtn.style.display = 'none';
+    } else if (s.hasStagedPatch) {
+      pill.className = 'pill warn';
+      pill.textContent = '⏳ 已暂存更新补丁（退出客户端后自动生效）';
+      repairBtn.style.display = 'inline-flex';
+      repairBtn.textContent = '尝试立即应用暂存';
+    } else if (s.asarStatus.mainPatched) {
+      pill.className = 'pill ok';
+      pill.textContent = '● 核心引导已挂载 · 多插件隔离运行';
+      repairBtn.style.display = 'none';
+    } else {
+      pill.className = 'pill err';
+      pill.textContent = '⚠️ 核心未挂载（可能刚更新）';
+      repairBtn.style.display = 'inline-flex';
+      repairBtn.textContent = '⚡ 一键挂载核心';
+    }
+  }
+
+  function renderPlugins() {
+    const query = (document.getElementById('plugin-search').value || '').trim().toLowerCase();
+    const typeFilter = document.getElementById('plugin-type-filter').value;
+    const listEl = document.getElementById('plugins-list');
+    document.getElementById('count-plugins').textContent = String(state.plugins.length);
+
+    const filtered = state.plugins.filter((p) => {
+      if (typeFilter !== 'all' && p.type !== typeFilter) return false;
+      if (!query) return true;
+      return (
+        String(p.name || '').toLowerCase().includes(query) ||
+        String(p.id || '').toLowerCase().includes(query) ||
+        String(p.description || '').toLowerCase().includes(query)
+      );
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="card muted">暂无匹配的插件。请切换到「安装插件」标签页导入您的第一个插件。</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((p, idx) => {
+      const ipcCount = (p.ipcChannels || []).length;
+      const patchCount = (p.staticPatches || []).length;
+      const domCount = (p.domPatches || []).length;
+      const slotInfo = p.slot && p.slot !== 'none' ? '槽位: ' + escapeHtml(p.slot) : '无固定槽位';
+      const errBlock = p.runtimeError
+        ? `<div class="muted" style="color:#fca5a5;margin-top:6px">错误详情: ${escapeHtml(p.runtimeError)}</div>`
+        : '';
+
+      return `
+        <div class="card" data-id="${escapeHtml(p.id)}">
+          <div class="card-header">
+            <div>
+              <div class="plugin-title">
+                <span>${escapeHtml(p.name)}</span>
+                <span class="badge">v${escapeHtml(p.version)}</span>
+                <span class="badge accent">${escapeHtml(TYPE_LABELS[p.type] || p.type)}</span>
+                ${statusBadge(p)}
+              </div>
+              <div class="plugin-desc">${escapeHtml(p.description || '无描述')}</div>
+              <div class="plugin-meta">
+                <span>ID: <code>${escapeHtml(p.id)}</code></span>
+                <span>${slotInfo}</span>
+                <span>IPC: ${ipcCount}</span>
+                ${patchCount ? `<span>静态补丁: ${patchCount} 条</span>` : ''}
+                ${domCount ? `<span>DOM 规则: ${domCount} 条</span>` : ''}
+                <span>${p.hotReloadable ? '⚡ 支持热开关' : '🔄 需重启生效'}</span>
+              </div>
+              ${errBlock}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <button class="btn" data-act="up" data-id="${escapeHtml(p.id)}" ${idx === 0 ? 'disabled' : ''} title="提高优先级">↑</button>
+              <button class="btn" data-act="down" data-id="${escapeHtml(p.id)}" ${idx === filtered.length - 1 ? 'disabled' : ''} title="降低优先级">↓</button>
+              <button class="btn" data-act="settings" data-id="${escapeHtml(p.id)}">⚙️ 设置</button>
+              <button class="btn danger" data-act="uninstall" data-id="${escapeHtml(p.id)}">🗑️</button>
+              <label class="switch" title="启用 / 禁用">
+                <input type="checkbox" data-act="toggle" data-id="${escapeHtml(p.id)}" ${p.enabled ? 'checked' : ''} />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderExamples() {
+    const el = document.getElementById('examples-list');
+    const examples = (state.status && state.status.examples) || [];
+    if (examples.length === 0) {
+      el.innerHTML = '<div class="muted">当前部署目录下未附带示例插件。</div>';
+      return;
+    }
+    el.innerHTML = examples.map((ex) => `
+      <div class="card" style="margin-bottom:0">
+        <div class="plugin-title">${escapeHtml(ex.name)} <span class="badge">${escapeHtml(ex.id)}</span></div>
+        <div class="plugin-desc">${escapeHtml(ex.description)}</div>
+        <button class="btn primary" data-install-example="${escapeHtml(ex.path)}">一键安装示例</button>
+      </div>
+    `).join('');
+  }
+
+  function renderConflictsAndLogs() {
+    const c = state.conflicts;
+    const cc = document.getElementById('conflicts-container');
+    const sc = document.getElementById('slots-container');
+    if (c) {
+      const total = (c.conflicts || []).length + (c.runtimeCollisions || []).length;
+      document.getElementById('count-conflicts').textContent = String(total);
+
+      const items = [...(c.conflicts || [])];
+      if (items.length === 0 && (!c.runtimeCollisions || c.runtimeCollisions.length === 0)) {
+        cc.innerHTML = '<div class="muted" style="color:#34d399">✅ 当前启用的所有插件未发现冲突。</div>';
+      } else {
+        let html = items.map((item) => `
+          <div class="card" style="border-color:${item.severity === 'error' ? 'rgba(239,68,68,0.45)' : 'rgba(245,158,11,0.45)'}">
+            <div class="plugin-title">
+              <span class="badge ${item.severity === 'error' ? 'err' : 'warn'}">${item.severity === 'error' ? '阻塞冲突' : '自动协调提醒'}</span>
+              <span>${escapeHtml(item.message)}</span>
+            </div>
+            <div class="muted" style="margin-top:4px">建议处理：${escapeHtml(item.resolution)}</div>
+          </div>
+        `).join('');
+        if (c.runtimeCollisions && c.runtimeCollisions.length > 0) {
+          html += c.runtimeCollisions.map((rc) => `
+            <div class="card" style="border-color:rgba(245,158,11,0.45)">
+              <div class="plugin-title">
+                <span class="badge warn">运行时 IPC 拦截</span>
+                <span>通道 <code>${escapeHtml(rc.channel)}</code> 归属 <code>${escapeHtml(rc.ownerPluginId)}</code>，已拦截 <code>${escapeHtml(rc.contenderPluginId)}</code></span>
+              </div>
+            </div>
+          `).join('');
+        }
+        cc.innerHTML = html;
+      }
+
+      const slotEntries = Object.entries(c.slotMap || {});
+      sc.innerHTML = slotEntries.length === 0
+        ? '<div class="muted">暂无占用固定界面槽位的插件。</div>'
+        : slotEntries.map(([slot, ids]) => `
+            <div style="margin-bottom:6px">
+              <code>${escapeHtml(slot)}</code> → ${ids.map((id) => `<span class="badge accent">${escapeHtml(id)}</span>`).join(' ')}
+            </div>
+          `).join('');
+    }
+
+    const filterSel = document.getElementById('log-plugin-filter');
+    const prevVal = filterSel.value;
+    const ids = Array.from(new Set(state.plugins.map((p) => p.id)));
+    filterSel.innerHTML = '<option value="">全部插件</option>' + ids.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+    filterSel.value = prevVal;
+
+    const lv = document.getElementById('logs-viewer');
+    if (!state.logs || state.logs.length === 0) {
+      lv.textContent = '暂无日志';
+    } else {
+      lv.textContent = state.logs.map((l) => `[${l.ts}] [${l.level.toUpperCase()}] [${l.pluginId}] ${l.message}`).join('\n');
+      lv.scrollTop = lv.scrollHeight;
+    }
+  }
+
+  function renderCore() {
+    const s = state.status;
+    if (!s) return;
+    document.getElementById('core-asar-path').textContent = s.asarStatus && s.asarStatus.asarPath
+      ? s.asarStatus.asarPath
+      : '未检测到 Antigravity resources/app.asar（可在启动时通过 ANTIGRAVITY_INSTALL_DIR 指定）';
+
+    document.getElementById('toggle-auto-reapply').checked = Boolean(s.guardian && s.guardian.autoReapplyOnUpdate);
+    document.getElementById('toggle-safe-mode').checked = Boolean(s.safeMode);
+    document.getElementById('btn-core-apply-staged').style.display = s.hasStagedPatch ? 'inline-flex' : 'none';
+
+    const a = s.asarStatus || {};
+    const markersHtml = (a.thirdPartyMarkers && a.thirdPartyMarkers.length > 0)
+      ? a.thirdPartyMarkers.map((m) => `<span class="badge ok">${escapeHtml(m.label)}</span>`).join(' ')
+      : '<span class="muted">无</span>';
+
+    document.getElementById('core-details').innerHTML = `
+      <div class="grid-2">
+        <div>
+          <div class="muted">主进程入口 (${escapeHtml(a.mainEntry || '-')})</div>
+          <div>${a.mainPatched ? '<span class="badge ok">已挂载 Hub 引导层</span>' : '<span class="badge err">未挂载</span>'}</div>
+        </div>
+        <div>
+          <div class="muted">渲染预加载入口 (${escapeHtml(a.preloadEntry || '-')})</div>
+          <div>${a.preloadPatched ? '<span class="badge ok">已挂载 Hub 引导层</span>' : '<span class="badge warn">未挂载</span>'}</div>
+        </div>
+        <div>
+          <div class="muted">当前 app.asar SHA-256</div>
+          <div><code>${escapeHtml((a.asarSha256 || '-').slice(0, 24))}...</code></div>
+        </div>
+        <div>
+          <div class="muted">兼容保留的第三方原生标记</div>
+          <div>${markersHtml}</div>
+        </div>
+      </div>
+    `;
+
+    const bl = document.getElementById('backups-list');
+    const backups = s.vanillaBackups || [];
+    const history = s.updateHistory || [];
+    bl.innerHTML = `
+      <div class="muted" style="margin-bottom:6px">原版备份 (${backups.length}): ${backups.slice(0, 4).map((b) => `<code>${escapeHtml(b)}</code>`).join(' ') || '暂无'}</div>
+      <div class="muted">更新守护记录: ${history.length > 0 ? history.map((h) => `${escapeHtml(h.ts)}: ${escapeHtml((h.previousVanillaSha || '').slice(0, 8))} → ${escapeHtml((h.newVanillaSha || '').slice(0, 8))}`).join('<br/>') : '尚未检测到客户端更新事件'}</div>
+    `;
+  }
+
+  function renderPreview(preview) {
+    const box = document.getElementById('preview-box');
+    if (!preview || !preview.manifest) {
+      box.style.display = 'none';
+      return;
+    }
+    const m = preview.manifest;
+    const c = preview.conflicts || { errorCount: 0, warningCount: 0, conflicts: [] };
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div class="plugin-title">🔎 安装预览: ${escapeHtml(m.name)} <span class="badge accent">${escapeHtml(TYPE_LABELS[m.type] || m.type)}</span></div>
+      <div class="plugin-desc">${escapeHtml(m.description || '')}</div>
+      <div class="plugin-meta" style="margin-bottom:8px">
+        <span>ID: <code>${escapeHtml(m.id)}</code></span>
+        <span>IPC: ${(m.ipcChannels || []).length}</span>
+        <span>全局键: ${(m.globals || []).length}</span>
+        <span>阻塞冲突: ${c.errorCount}</span>
+        <span>提醒: ${c.warningCount}</span>
+      </div>
+      ${(c.conflicts || []).map((x) => `<div class="muted" style="margin-bottom:4px">• [${escapeHtml(x.severity)}] ${escapeHtml(x.message)}</div>`).join('')}
+    `;
+  }
+
+  async function refreshAll() {
+    try {
+      const pluginFilter = document.getElementById('log-plugin-filter').value;
+      const [status, pluginsRes, conflicts, logsRes] = await Promise.all([
+        api('/api/status'),
+        api('/api/plugins'),
+        api('/api/conflicts'),
+        api('/api/logs' + (pluginFilter ? `?pluginId=${encodeURIComponent(pluginFilter)}` : ''))
+      ]);
+      state.status = status;
+      state.plugins = pluginsRes.plugins || [];
+      state.conflicts = conflicts;
+      state.logs = logsRes.logs || [];
+
+      renderHeader();
+      renderPlugins();
+      renderExamples();
+      renderConflictsAndLogs();
+      renderCore();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  function openSettingsModal(pluginId) {
+    const p = state.plugins.find((x) => x.id === pluginId);
+    if (!p) return;
+    state.editingPluginId = pluginId;
+    document.getElementById('settings-modal-title').textContent = `⚙️ 设置 · ${p.name}`;
+    const body = document.getElementById('settings-modal-body');
+    const schema = Array.isArray(p.settingsSchema) ? p.settingsSchema : [];
+    const cur = p.settings || {};
+
+    if (schema.length > 0) {
+      body.innerHTML = schema.map((f) => {
+        const val = cur[f.key] !== undefined ? cur[f.key] : (f.default ?? '');
+        if (f.type === 'boolean') {
+          return `
+            <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <span>${escapeHtml(f.label || f.key)}</span>
+              <input type="checkbox" data-setting-key="${escapeHtml(f.key)}" data-setting-type="boolean" ${val ? 'checked' : ''} />
+            </label>
+          `;
+        }
+        return `
+          <div style="margin-bottom:10px">
+            <div class="muted" style="margin-bottom:4px">${escapeHtml(f.label || f.key)}</div>
+            <input type="${f.type === 'number' ? 'number' : 'text'}" data-setting-key="${escapeHtml(f.key)}" data-setting-type="${escapeHtml(f.type || 'string')}" value="${escapeHtml(val)}" style="width:100%" />
+          </div>
+        `;
+      }).join('');
+    } else {
+      body.innerHTML = `
+        <div class="muted" style="margin-bottom:6px">编辑 JSON 配置：</div>
+        <textarea id="raw-settings-json" rows="10" style="width:100%;font-family:monospace">${escapeHtml(JSON.stringify(cur, null, 2))}</textarea>
+      `;
+    }
+    document.getElementById('settings-modal').classList.add('open');
+  }
+
+  function closeSettingsModal() {
+    document.getElementById('settings-modal').classList.remove('open');
+    state.editingPluginId = null;
+  }
+
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.getElementById('btn-refresh-all').addEventListener('click', refreshAll);
+  document.getElementById('plugin-search').addEventListener('input', renderPlugins);
+  document.getElementById('plugin-type-filter').addEventListener('change', renderPlugins);
+  document.getElementById('log-plugin-filter').addEventListener('change', refreshAll);
+  document.getElementById('btn-refresh-logs').addEventListener('click', refreshAll);
+
+  // Plugin list delegated actions
+  document.getElementById('plugins-list').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('button[data-act]');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const act = btn.dataset.act;
+    try {
+      if (act === 'settings') {
+        openSettingsModal(id);
+      } else if (act === 'uninstall') {
+        if (!confirm(`确认卸载插件 "${id}" 吗？（个人配置数据默认保留）`)) return;
+        await api(`/api/plugins/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        showToast(`已卸载 ${id}`);
+        await refreshAll();
+      } else if (act === 'up' || act === 'down') {
+        const order = state.plugins.map((p) => p.id);
+        const idx = order.indexOf(id);
+        const swapIdx = act === 'up' ? idx - 1 : idx + 1;
+        if (idx >= 0 && swapIdx >= 0 && swapIdx < order.length) {
+          [order[idx], order[swapIdx]] = [order[swapIdx], order[idx]];
+          await api('/api/plugins/reorder', { method: 'POST', body: JSON.stringify({ order }) });
+          await refreshAll();
+        }
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('plugins-list').addEventListener('change', async (ev) => {
+    const input = ev.target.closest('input[data-act="toggle"]');
+    if (!input) return;
+    const id = input.dataset.id;
+    try {
+      const res = await api(`/api/plugins/${encodeURIComponent(id)}/toggle`, {
+        method: 'POST',
+        body: JSON.stringify({ enabled: input.checked })
+      });
+      showToast(res.requiresRestart ? '状态已更新（需重启 Antigravity 生效）' : '状态已热更新生效');
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+      await refreshAll();
+    }
+  });
+
+  // Settings modal handlers
+  document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
+  document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
+  document.getElementById('btn-save-settings').addEventListener('click', async () => {
+    const id = state.editingPluginId;
+    if (!id) return;
+    try {
+      let settings = {};
+      const rawBox = document.getElementById('raw-settings-json');
+      if (rawBox) {
+        settings = JSON.parse(rawBox.value || '{}');
+      } else {
+        document.querySelectorAll('#settings-modal-body [data-setting-key]').forEach((el) => {
+          const k = el.dataset.settingKey;
+          const t = el.dataset.settingType;
+          if (t === 'boolean') settings[k] = el.checked;
+          else if (t === 'number') settings[k] = Number(el.value);
+          else settings[k] = el.value;
+        });
+      }
+      await api(`/api/plugins/${encodeURIComponent(id)}/settings`, {
+        method: 'POST',
+        body: JSON.stringify({ settings })
+      });
+      closeSettingsModal();
+      showToast('插件设置已保存');
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  // ZIP drag & upload
+  const dropzone = document.getElementById('zip-dropzone');
+  const fileInput = document.getElementById('zip-file-input');
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleZipFile(e.dataTransfer.files[0]);
+    }
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files[0]) handleZipFile(fileInput.files[0]);
+  });
+
+  async function handleZipFile(file) {
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 8192) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      }
+      const base64 = btoa(bin);
+      const preview = await api('/api/plugins/preview', {
+        method: 'POST',
+        body: JSON.stringify({ filename: file.name, base64 })
+      });
+      renderPreview(preview);
+      if (preview.conflicts && !preview.conflicts.ok) {
+        if (!confirm('检测到阻塞冲突，仍要强制安装吗？')) return;
+      }
+      const res = await api('/api/plugins/install-zip', {
+        method: 'POST',
+        body: JSON.stringify({ filename: file.name, base64, force: true })
+      });
+      showToast(`已安装 ${res.plugin.name}`);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  document.getElementById('btn-preview-local').addEventListener('click', async () => {
+    const p = document.getElementById('local-path-input').value.trim();
+    if (!p) return;
+    try {
+      const preview = await api('/api/plugins/preview', { method: 'POST', body: JSON.stringify({ path: p }) });
+      renderPreview(preview);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('btn-install-local').addEventListener('click', async () => {
+    const p = document.getElementById('local-path-input').value.trim();
+    if (!p) return;
+    try {
+      const res = await api('/api/plugins/install-local', { method: 'POST', body: JSON.stringify({ path: p }) });
+      showToast(`已安装 ${res.plugin.name}`);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('btn-install-url').addEventListener('click', async () => {
+    const url = document.getElementById('url-input').value.trim();
+    if (!url) return;
+    try {
+      showToast('正在下载并分析插件...');
+      const res = await api('/api/plugins/install-url', { method: 'POST', body: JSON.stringify({ url }) });
+      showToast(`已安装 ${res.plugin.name}`);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('examples-list').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('button[data-install-example]');
+    if (!btn) return;
+    try {
+      const res = await api('/api/plugins/install-local', {
+        method: 'POST',
+        body: JSON.stringify({ path: btn.dataset.installExample })
+      });
+      showToast(`已安装示例插件 ${res.plugin.name}`);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  // Core & Guardian controls
+  async function runCorePatch() {
+    try {
+      const res = await api('/api/core/patch', { method: 'POST', body: '{}' });
+      showToast(res.status === 'staged'
+        ? '已生成并暂存核心补丁，关闭 Antigravity 后自动生效'
+        : '已成功挂载核心引导层');
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  document.getElementById('btn-core-patch').addEventListener('click', runCorePatch);
+  document.getElementById('btn-header-repair').addEventListener('click', async () => {
+    if (state.status && state.status.hasStagedPatch) {
+      try {
+        const res = await api('/api/core/apply-staged', { method: 'POST', body: '{}' });
+        showToast(res.status === 'applied' ? '暂存补丁已应用' : (res.message || '请关闭客户端后再试'));
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    } else {
+      await runCorePatch();
+    }
+  });
+
+  document.getElementById('btn-core-check').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/core/check', { method: 'POST', body: '{}' });
+      showToast('核心检测结果: ' + res.state);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('btn-core-apply-staged').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/core/apply-staged', { method: 'POST', body: '{}' });
+      showToast(res.status === 'applied' ? '暂存补丁已应用' : '当前客户端仍锁定文件');
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('toggle-auto-reapply').addEventListener('change', async (ev) => {
+    try {
+      await api('/api/core/guardian', {
+        method: 'POST',
+        body: JSON.stringify({ autoReapplyOnUpdate: ev.target.checked })
+      });
+      showToast('守护策略已更新');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('toggle-safe-mode').addEventListener('change', async (ev) => {
+    try {
+      await api('/api/core/safe-mode', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: ev.target.checked })
+      });
+      showToast(ev.target.checked ? '已启用安全模式' : '已退出安全模式');
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  refreshAll();
+})();
+</script>
+</body>
+</html>

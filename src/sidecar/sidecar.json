@@ -1,0 +1,20 @@
+{
+  "command": "node",
+  "args": [
+    "server.cjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "插件管理中心",
+  "description": "Antigravity Plugin Hub：集中安装、启停、排序与卸载多插件，提供冲突诊断与更新免重装核心守护。",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "插件管理中心",
+    "views": [
+      {
+        "title": "插件管理中心",
+        "path": "/ui.html",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE"
+      }
+    ]
+  }
+}
