@@ -37,6 +37,7 @@ const { analyzePluginSource } = require('../src/core/legacy_adapter.cjs');
 const { analyzeConflicts, dryRunStaticPatches } = require('../src/core/conflict_analyzer.cjs');
 const { PluginRegistry } = require('../src/core/registry.cjs');
 const {
+  backupVanillaAsar,
   checkAndProtect,
   applyStagedAsar,
   restoreVanilla
@@ -445,7 +446,7 @@ async function run() {
         assert.equal(uiRes.status, 200);
         const uiHtml = await uiRes.text();
         assert.ok(uiHtml.includes('__SIDECAR_BOOT__'));
-        assert.ok(uiHtml.includes('Antigravity 插件管理中心'));
+        assert.ok(uiHtml.includes('插件管理') && uiHtml.includes('Antigravity Plugin Hub'));
 
         // Install two examples via local install endpoint
         const installEx1 = await fetch(`${base}/api/plugins/install-local`, {
@@ -536,6 +537,7 @@ async function run() {
         '--gemini-dir', geminiDir
       ], { encoding: 'utf-8' }));
       assert.equal(uninstOut.ok, true);
+      assert.equal(uninstOut.taskRes.skipped, 'isolated_custom_dir');
 
       const post = inspectBootstrapStatus(asarPath);
       assert.equal(post.mainPatched, false);
@@ -593,36 +595,203 @@ DIALOG_PATCH_JS = """(function(){ var D = __DIALOG_LABELS__; })();"""
       assert.equal(preloadStub.includes("require('fs')"), false);
       assert.ok(preloadStub.includes('ag-hub:get-preload-bundle-sync'));
 
-      // session.setPreloads merges Hub sandbox + plugin preloads even after host calls setPreloads
-      let sessionPreloads = [];
-      const mockSession = {
-        getPreloads: () => sessionPreloads,
-        setPreloads: (list) => { sessionPreloads = [...list]; }
+      // 1) Modern Electron registerPreloadScript + prependOnceListener('ready') runs BEFORE host window creation,
+      //    and does NOT touch non-default sessions (session-created).
+      const { EventEmitter } = require('node:events');
+      const fakeApp = new EventEmitter();
+      let ready = false;
+      fakeApp.isReady = () => ready;
+      fakeApp.whenReady = () => Promise.resolve();
+
+      const registeredScripts = [];
+      const hostCallOrder = [];
+      fakeApp.on('ready', () => {
+        hostCallOrder.push({ at: 'host-createWindow', count: registeredScripts.length });
+      });
+
+      const modernDefaultSession = {
+        getPreloadScripts: () => registeredScripts,
+        registerPreloadScript: (sc) => {
+          registeredScripts.push(sc);
+          hostCallOrder.push({ at: 'registerPreloadScript', filePath: sc.filePath });
+        }
       };
-      const mockEl = createMockElectron();
-      mockEl.session = { defaultSession: mockSession };
+      const isolatedSession = {
+        registerPreloadScript: () => { throw new Error('must not touch non-default session'); }
+      };
+      const modernEl = createMockElectron();
+      modernEl.app = fakeApp;
+      modernEl.session = {
+        get defaultSession() {
+          if (!ready) throw new Error('Cannot access defaultSession before app is ready');
+          return modernDefaultSession;
+        }
+      };
       const syncHandlers = {};
-      const origOn = mockEl.ipcMain.on.bind(mockEl.ipcMain);
-      mockEl.ipcMain.on = (ch, fn) => {
+      const origOn = modernEl.ipcMain.on.bind(modernEl.ipcMain);
+      modernEl.ipcMain.on = (ch, fn) => {
         syncHandlers[ch] = fn;
         return origOn(ch, fn);
       };
 
-      bootMainRuntime({ hubHome, geminiDir, electron: mockEl, stabilityDelayMs: 0 });
-      // Host overrides preloads afterwards -> wrapper must preserve Hub preloads!
-      mockSession.setPreloads(['C:/host/some-preload.js']);
-      assert.ok(sessionPreloads.includes('C:/host/some-preload.js'));
-      assert.ok(sessionPreloads.some((p) => p.endsWith('preload_sandbox.cjs')));
-      assert.ok(sessionPreloads.some((p) => p.endsWith('hub_preload.cjs')));
-      assert.ok(sessionPreloads.some((p) => p.endsWith('preload_hud.js')));
+      bootMainRuntime({ hubHome, geminiDir, electron: modernEl, stabilityDelayMs: 0 });
+      ready = true;
+      fakeApp.emit('session-created', isolatedSession);
+      fakeApp.emit('ready');
+
+      const hostWindowEvent = hostCallOrder.find((x) => x.at === 'host-createWindow');
+      assert.ok(hostWindowEvent && hostWindowEvent.count === 3, 'all 3 preloads must be registered BEFORE host ready listener runs');
+      assert.ok(registeredScripts.every((s) => s.type === 'frame'));
+      assert.ok(registeredScripts.some((s) => s.filePath.endsWith('preload_sandbox.cjs')));
+      assert.ok(registeredScripts.some((s) => s.filePath.endsWith('hub_preload.cjs')));
+      assert.ok(registeredScripts.some((s) => s.filePath.endsWith('preload_hud.js')));
 
       const fakeEv = { returnValue: null };
       syncHandlers['ag-hub:get-preload-bundle-sync'](fakeEv);
       assert.equal(fakeEv.returnValue.safeMode, false);
       assert.equal(fakeEv.returnValue.plugins.length, 2);
+
+      // 2) Legacy setPreloads fallback merges Hub sandbox + plugin preloads even after host calls setPreloads
+      let sessionPreloads = [];
+      const legacySession = {
+        getPreloads: () => sessionPreloads,
+        setPreloads: (list) => { sessionPreloads = [...list]; }
+      };
+      const legacyEl = createMockElectron();
+      legacyEl.session = { defaultSession: legacySession };
+      bootMainRuntime({ hubHome, geminiDir, electron: legacyEl, stabilityDelayMs: 0 });
+      legacySession.setPreloads(['C:/host/some-preload.js']);
+      assert.ok(sessionPreloads.includes('C:/host/some-preload.js'));
+      assert.ok(sessionPreloads.some((p) => p.endsWith('preload_sandbox.cjs')));
+      assert.ok(sessionPreloads.some((p) => p.endsWith('hub_preload.cjs')));
+      assert.ok(sessionPreloads.some((p) => p.endsWith('preload_hud.js')));
     });
 
-    console.log(`\nALL TESTS PASSED (${passed}/8)`);
+    // 9. Self-contained preload_sandbox.cjs & guardian_daemon --once staged/update recovery
+    await test('9. Self-contained preload_sandbox copy & guardian_daemon --once recovery', async () => {
+      const resourcesDir = path.join(tempRoot, 't9', 'resources');
+      const hubHome = path.join(tempRoot, 't9', 'hub-home');
+      const geminiDir = path.join(tempRoot, 't9', 'gemini');
+      const asarPath = path.join(resourcesDir, 'app.asar');
+      createMockAsar(asarPath, { versionTag: 'v2.0.0' });
+
+      execFileSync(process.execPath, [
+        path.join(REPO_ROOT, 'setup.cjs'),
+        '--install-dir', resourcesDir,
+        '--hub-home', hubHome,
+        '--gemini-dir', geminiDir
+      ]);
+
+      // Verify synced preload_sandbox.cjs is self-contained (no relative require('./runtime/'))
+      const syncedSandbox = fs.readFileSync(path.join(hubHome, 'runtime', 'preload_sandbox.cjs'), 'utf-8');
+      assert.ok(syncedSandbox.includes('ipcRenderer'));
+      assert.equal(syncedSandbox.includes("require('./runtime/"), false);
+
+      // Simulate staged ASAR waiting for swap -> guardian_daemon --once swaps it cleanly
+      const stagedPath = path.join(resourcesDir, 'app.asar.hub-staged');
+      fs.copyFileSync(asarPath, stagedPath);
+      const reg = new PluginRegistry({ hubHome, geminiDir });
+      const st = reg.loadState();
+      st.stagedPatch = {
+        stagedPath,
+        stagedSha256: sha256File(stagedPath),
+        targetAsarPath: asarPath,
+        targetBaseSha256: sha256File(asarPath)
+      };
+      reg.saveState(st);
+
+      execFileSync(process.execPath, [
+        path.join(hubHome, 'runtime', 'guardian_daemon.cjs'),
+        '--once',
+        '--hub-home', hubHome,
+        '--install-dir', resourcesDir
+      ]);
+      assert.equal(fs.existsSync(stagedPath), false);
+
+      // Simulate Antigravity overwriting app.asar with v3.0.0 vanilla -> daemon --once auto-repairs it!
+      createMockAsar(asarPath, { versionTag: 'v3.0.0' });
+      assert.equal(inspectBootstrapStatus(asarPath).mainPatched, false);
+
+      execFileSync(process.execPath, [
+        path.join(hubHome, 'runtime', 'guardian_daemon.cjs'),
+        '--once',
+        '--hub-home', hubHome,
+        '--install-dir', resourcesDir
+      ]);
+      const post = inspectBootstrapStatus(asarPath);
+      assert.equal(post.mainPatched, true);
+      assert.equal(post.preloadPatched, true);
+      assert.ok(extractFile(asarPath, 'dist/main.js').toString('utf-8').includes('v3.0.0'));
+    });
+
+    // 10. Anti-downgrade guard, backup pruning, sidebar entry & Light/Dark theme support
+    await test('10. Anti-downgrade guard, backup pruning, sidebar entry & Light/Dark theme support', async () => {
+      const resourcesDir = path.join(tempRoot, 't10', 'resources');
+      const hubHome = path.join(tempRoot, 't10', 'hub-home');
+      const geminiDir = path.join(tempRoot, 't10', 'gemini');
+      const asarPath = path.join(resourcesDir, 'app.asar');
+      createMockAsar(asarPath, { versionTag: 'v3.0.0' });
+
+      execFileSync(process.execPath, [
+        path.join(REPO_ROOT, 'setup.cjs'),
+        '--install-dir', resourcesDir,
+        '--hub-home', hubHome,
+        '--gemini-dir', geminiDir
+      ]);
+
+      // Stage a v3.0.0-based patch, then simulate Antigravity updating to v4.0.0 vanilla BEFORE swap
+      const reg = new PluginRegistry({ hubHome, geminiDir });
+      const stagedPath = path.join(resourcesDir, 'app.asar.hub-staged');
+      fs.copyFileSync(asarPath, stagedPath);
+      const st = reg.loadState();
+      st.stagedPatch = {
+        stagedPath,
+        stagedSha256: sha256File(stagedPath),
+        targetAsarPath: asarPath,
+        targetBaseSha256: '0000000000000000000000000000000000000000000000000000000000000000'
+      };
+      reg.saveState(st);
+
+      createMockAsar(asarPath, { versionTag: 'v4.0.0' });
+      // Daemon --once must discard stale v3 staged file and immediately patch v4 instead of downgrading!
+      execFileSync(process.execPath, [
+        path.join(hubHome, 'runtime', 'guardian_daemon.cjs'),
+        '--once',
+        '--hub-home', hubHome,
+        '--install-dir', resourcesDir
+      ]);
+      assert.equal(fs.existsSync(stagedPath), false);
+      assert.equal(inspectBootstrapStatus(asarPath).mainPatched, true);
+      assert.ok(extractFile(asarPath, 'dist/main.js').toString('utf-8').includes('v4.0.0'));
+
+      // Backup pruning keeps at most 3 vanilla backups
+      for (const ver of ['v5.1', 'v5.2', 'v5.3', 'v5.4']) {
+        const tmpAsar = path.join(tempRoot, 't10', `vanilla-${ver}.asar`);
+        createMockAsar(tmpAsar, { versionTag: ver });
+        backupVanillaAsar(tmpAsar, reg);
+      }
+      const bakCount = fs.readdirSync(reg.layout.backupsDir).filter((f) => f.startsWith('app.asar.vanilla.') && f.endsWith('.bak')).length;
+      assert.ok(bakCount <= 3, `expected <= 3 vanilla backups, got ${bakCount}`);
+
+      // Verify preload_sandbox.cjs has sidebar entry (no top-right floating pill) and theme sync
+      const sbSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'runtime', 'preload_sandbox.cjs'), 'utf-8');
+      assert.equal(sbSrc.includes("doc.createElement('button');\n    btn.id = 'ag-hub-launcher-pill'"), false);
+      assert.equal(sbSrc.includes("require('fs')"), false);
+      assert.equal(sbSrc.includes("require('node:fs')"), false);
+      assert.ok(sbSrc.includes('ag-hub-sidebar-item'));
+      assert.ok(sbSrc.includes('自定义'));
+      assert.ok(sbSrc.includes('customizations'));
+      assert.ok(sbSrc.includes('detectHostTheme'));
+      assert.ok(sbSrc.includes('theme-change'));
+
+      // Verify ui.html has Light & Dark theme support
+      const uiSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'sidecar', 'ui.html'), 'utf-8');
+      assert.ok(uiSrc.includes('[data-theme="light"]'));
+      assert.ok(uiSrc.includes('[data-theme="dark"]'));
+      assert.ok(uiSrc.includes('theme-change'));
+    });
+
+    console.log(`\nALL TESTS PASSED (${passed}/10)`);
   } finally {
     try { fs.rmSync(tempRoot, { recursive: true, force: true }); } catch {}
   }

@@ -20,6 +20,8 @@ const {
   syncRuntimeFiles,
   applyHubToAsar,
   applyStagedAsar,
+  getDaemonStatus,
+  spawnGuardianDaemon,
   spawnExitHelper,
   checkAndProtect,
   restoreVanilla,
@@ -106,6 +108,9 @@ function deploySidecarPlugin(layout) {
   }
 
   copyDirRecursive(path.join(REPO_ROOT, 'src', 'core'), path.join(sidecarDir, 'src', 'core'));
+  if (isDir(path.join(REPO_ROOT, 'src', 'runtime'))) {
+    copyDirRecursive(path.join(REPO_ROOT, 'src', 'runtime'), path.join(sidecarDir, 'src', 'runtime'));
+  }
   copyDirRecursive(path.join(REPO_ROOT, 'src', 'sidecar'), path.join(sidecarDir, 'src', 'sidecar'));
   if (isDir(path.join(REPO_ROOT, 'examples'))) {
     copyDirRecursive(path.join(REPO_ROOT, 'examples'), path.join(sidecarDir, 'examples'));
@@ -144,6 +149,7 @@ function runCheck(args) {
     resourcesDir,
     asarStatus,
     hasStagedPatch: Boolean(stagedPath && isFile(stagedPath)),
+    daemonStatus: getDaemonStatus(layout.hubHome),
     latestVanillaBackup: state ? state.latestVanillaBackup : null,
     installedPluginsCount: plugins.length,
     installedPlugins: plugins.map((p) => ({
@@ -208,6 +214,13 @@ function runDoctor(args) {
     '原版 app.asar 备份与更新守护',
     state.latestVanillaBackup && isFile(state.latestVanillaBackup.path) ? 'pass' : 'warn',
     state.latestVanillaBackup ? state.latestVanillaBackup.path : '尚无备份'
+  );
+
+  const daemonStatus = getDaemonStatus(layout.hubHome);
+  add(
+    '独立更新守护进程',
+    daemonStatus.running ? 'pass' : 'warn',
+    daemonStatus.running ? `运行中 (PID ${daemonStatus.pid})` : '未运行（可通过 --arm-exit-helper 或下次启动拉起）'
   );
 
   const conflicts = registry.getConflictReport();
@@ -277,11 +290,10 @@ function runInstall(args) {
   }
 
   let exitHelper = null;
-  if (args.armExitHelper && coreResult.status === 'staged') {
-    exitHelper = spawnExitHelper({
+  if (args.armExitHelper || coreResult.status === 'staged') {
+    exitHelper = spawnGuardianDaemon({
       registry,
-      installDir: resourcesDir || args.installDir,
-      watchProcess: process.platform === 'win32' ? 'Antigravity.exe' : ''
+      installDir: resourcesDir || args.installDir
     });
   }
 
@@ -366,7 +378,11 @@ function runUninstall(args) {
     }
   }
 
-  const taskRes = unregisterWindowsTask();
+  // Never touch real host Windows Run/ScheduledTask registry during isolated custom-dir runs/tests unless explicitly requested
+  const isCustomIsolatedRun = Boolean(args.hubHome || args.geminiDir);
+  const taskRes = (!isCustomIsolatedRun || args.uninstallGuardian)
+    ? unregisterWindowsTask()
+    : { supported: true, skipped: 'isolated_custom_dir' };
   if (args.purge) {
     try { fs.rmSync(layout.hubHome, { recursive: true, force: true }); } catch {}
   }

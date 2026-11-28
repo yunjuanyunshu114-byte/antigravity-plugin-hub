@@ -83,16 +83,32 @@ function syncRuntimeFiles(repoRoot, hubHome) {
     copyDirRecursive(srcRuntime, path.join(runtimeDir, 'runtime'));
   }
 
-  // Write top-level entry shims inside <hubHome>/runtime/ so relative requires in core/ and runtime/ stay identical
+  // Write top-level entry shims inside <hubHome>/runtime/ so relative requires in core/ and runtime/ stay identical.
+  // EXCEPTION: preload_sandbox.cjs MUST be a direct self-contained copy because Electron sandbox:true forbids relative file require().
+  const sandboxSrc = path.join(srcRuntime, 'preload_sandbox.cjs');
+  if (isFile(sandboxSrc)) {
+    fs.copyFileSync(sandboxSrc, path.join(runtimeDir, 'preload_sandbox.cjs'));
+  }
+
   const shims = {
     'main_runtime.cjs': `'use strict';\nmodule.exports = require('./runtime/main_runtime.cjs');\n`,
     'preload_runtime.cjs': `'use strict';\nmodule.exports = require('./runtime/preload_runtime.cjs');\n`,
-    'preload_sandbox.cjs': `'use strict';\nrequire('./runtime/preload_sandbox.cjs');\n`,
     'apply_on_exit.cjs': `'use strict';\nrequire('./runtime/apply_on_exit.cjs');\n`,
-    'guardian_cli.cjs': `'use strict';\nrequire('./runtime/guardian_cli.cjs');\n`
+    'guardian_cli.cjs': `'use strict';\nrequire('./runtime/guardian_cli.cjs');\n`,
+    'guardian_daemon.cjs': `'use strict';\nrequire('./runtime/guardian_daemon.cjs').runDaemon().catch(() => process.exit(1));\n`
   };
   for (const [name, content] of Object.entries(shims)) {
-    fs.writeFileSync(path.join(runtimeDir, name), content, 'utf-8');
+    if (isFile(path.join(runtimeDir, 'runtime', name))) {
+      fs.writeFileSync(path.join(runtimeDir, name), content, 'utf-8');
+    }
+  }
+
+  if (process.platform === 'win32') {
+    const daemonEntry = path.join(runtimeDir, 'guardian_daemon.cjs');
+    const vbsPath = path.join(runtimeDir, 'start_guardian_hidden.vbs');
+    const vbsCmd = `\"\"${process.execPath}\"\" \"\"${daemonEntry}\"\" --hub-home \"\"${hubHome}\"\"`;
+    const vbs = `Set WshShell = CreateObject("WScript.Shell")\r\nWshShell.Run "${vbsCmd}", 0, False\r\n`;
+    fs.writeFileSync(vbsPath, vbs, 'utf-8');
   }
   return runtimeDir;
 }
@@ -132,6 +148,25 @@ function backupVanillaAsar(asarPath, registry) {
     state.updateHistory = state.updateHistory.slice(0, 30);
   }
   registry.saveState(state);
+
+  // Prune old vanilla backups, keeping the 3 most recent (always retaining backupPath)
+  try {
+    const bakFiles = fs.readdirSync(registry.layout.backupsDir)
+      .filter((f) => f.startsWith('app.asar.vanilla.') && f.endsWith('.bak'))
+      .map((f) => {
+        const full = path.join(registry.layout.backupsDir, f);
+        let mtimeMs = 0;
+        try { mtimeMs = fs.statSync(full).mtimeMs; } catch {}
+        return { full, mtimeMs };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    for (let i = 3; i < bakFiles.length; i++) {
+      if (path.resolve(bakFiles[i].full) !== path.resolve(backupPath)) {
+        try { fs.rmSync(bakFiles[i].full, { force: true }); } catch {}
+      }
+    }
+  } catch {}
+
   return backupInfo;
 }
 
@@ -241,6 +276,28 @@ function applyHubToAsar(options = {}) {
     throw err;
   }
 
+  // If the live app.asar is already byte-identical to what we just built, do not replace or stage needlessly
+  if (buildRes.outputSha256 === currentStatus.asarSha256) {
+    try { fs.rmSync(tmpOut, { force: true }); } catch {}
+    try { fs.rmSync(stagedPath, { force: true }); } catch {}
+    const nextState = registry.loadState();
+    nextState.lastVerifiedSha256 = buildRes.outputSha256;
+    nextState.stagedPatch = null;
+    if (nextState.latestVanillaBackup && baseAsar === nextState.latestVanillaBackup.path) {
+      nextState.latestVanillaBackup.patchedSha256 = buildRes.outputSha256;
+    }
+    registry.saveState(nextState);
+    return {
+      status: 'already_up_to_date',
+      asarPath,
+      resourcesDir,
+      outputSha256: buildRes.outputSha256,
+      mainEntry: entries.mainEntry,
+      preloadEntry: entries.preloadEntry,
+      staticPatchesApplied: dryRun.applied
+    };
+  }
+
   try {
     replaceFileAtomicOrFallback(tmpOut, asarPath);
     try { fs.rmSync(stagedPath, { force: true }); } catch {}
@@ -309,6 +366,23 @@ function applyStagedAsar(options = {}) {
     throw new Error('暂存 ASAR 校验哈希不匹配，已拒绝应用');
   }
 
+  // Anti-downgrade guard: verify live app.asar still matches the base version the staged patch was built for
+  if (state.stagedPatch && state.stagedPatch.targetBaseSha256 && isFile(asarPath)) {
+    const liveSha = sha256File(asarPath);
+    if (liveSha !== state.stagedPatch.targetBaseSha256) {
+      const liveStatus = inspectBootstrapStatus(asarPath);
+      try { fs.rmSync(stagedPath, { force: true }); } catch {}
+      state.stagedPatch = null;
+      registry.saveState(state);
+      if (liveStatus.valid && liveStatus.mainPatched && (!liveStatus.preloadEntry || liveStatus.preloadPatched)) {
+        registry.appendLog('guardian', 'info', '当前 app.asar 已挂载最新引导层，已清理过期暂存包');
+        return { status: 'already_patched', asarPath, resourcesDir };
+      }
+      registry.appendLog('guardian', 'warn', '检测到 app.asar 已更新为新版本，已丢弃旧版暂存补丁以避免降级');
+      return { status: 'stale_discarded', asarPath, resourcesDir };
+    }
+  }
+
   replaceFileAtomicOrFallback(stagedPath, asarPath);
 
   state.lastVerifiedSha256 = actualSha;
@@ -327,37 +401,72 @@ function applyStagedAsar(options = {}) {
   };
 }
 
-function spawnExitHelper(options = {}) {
+function getDaemonStatus(hubHome) {
+  const lockPath = path.join(hubHome, 'daemon.lock');
+  const lock = readJsonSafe(lockPath, null);
+  const running = Boolean(lock && lock.pid && isProcessAlive(lock.pid));
+  return {
+    running,
+    pid: running ? lock.pid : null,
+    startedAt: lock ? (lock.startedAt || null) : null,
+    method: lock ? (lock.method || null) : null
+  };
+}
+
+function spawnGuardianDaemon(options = {}) {
   const registry = options.registry || new PluginRegistry(options);
-  const lockPath = registry.layout.guardianLockPath;
-  const existingLock = readJsonSafe(lockPath, null);
-  if (existingLock && isProcessAlive(existingLock.helperPid)) {
-    return { spawned: false, reason: 'already_running', helperPid: existingLock.helperPid };
+  registry.ensureStorage();
+
+  const daemonLockPath = path.join(registry.layout.hubHome, 'daemon.lock');
+  const existing = readJsonSafe(daemonLockPath, null);
+  if (existing && existing.pid && isProcessAlive(existing.pid)) {
+    return { spawned: false, reason: 'already_running', daemonPid: existing.pid };
   }
 
-  const runtimeHelper = path.join(registry.layout.runtimeDir, 'apply_on_exit.cjs');
-  if (!isFile(runtimeHelper)) {
-    return { spawned: false, reason: 'helper_missing' };
+  const daemonEntry = path.join(registry.layout.runtimeDir, 'guardian_daemon.cjs');
+  if (!isFile(daemonEntry)) {
+    return { spawned: false, reason: 'daemon_missing' };
   }
 
-  const args = [
-    runtimeHelper,
-    '--hub-home', registry.layout.hubHome,
-    '--install-dir', options.installDir || ''
-  ];
-  const watchProcess = options.watchProcess !== undefined
-    ? options.watchProcess
-    : (process.platform === 'win32' ? 'Antigravity.exe' : '');
-  const watchPid = Number(options.watchPid || 0);
-  if (watchProcess) {
-    args.push('--watch-process', String(watchProcess));
-  } else if (watchPid > 0) {
-    args.push('--watch-pid', String(watchPid));
-  } else if (process.ppid > 0) {
-    args.push('--watch-pid', String(process.ppid));
+  const autoDetectedDir = detectAntigravityResourcesDir();
+  const pinInstallDir = (options.installDir && (!autoDetectedDir || path.resolve(options.installDir) !== path.resolve(autoDetectedDir)))
+    ? options.installDir
+    : '';
+  const args = [daemonEntry, '--hub-home', registry.layout.hubHome];
+  if (pinInstallDir) {
+    args.push('--install-dir', pinInstallDir);
   }
-  if (options.relaunchExe) {
-    args.push('--relaunch-exe', options.relaunchExe);
+
+  // On Windows, spawn via WMI Win32_Process.Create so the daemon breaks out of Antigravity's Win32 Job Object!
+  if (process.platform === 'win32') {
+    const cmdLine = `"${process.execPath}" "${daemonEntry}" --hub-home "${registry.layout.hubHome}"${pinInstallDir ? ` --install-dir "${pinInstallDir}"` : ''}`;
+    try {
+      const out = execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $env:AG_DAEMON_CMD }; if ($r.ReturnValue -eq 0) { Write-Output $r.ProcessId } else { exit 1 }'
+        ],
+        {
+          encoding: 'utf-8',
+          env: { ...process.env, AG_DAEMON_CMD: cmdLine },
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe']
+        }
+      ).trim();
+      const pid = parseInt(out, 10);
+      if (Number.isInteger(pid) && pid > 0) {
+        writeJsonAtomic(daemonLockPath, {
+          pid,
+          startedAt: new Date().toISOString(),
+          installDir: pinInstallDir || null,
+          method: 'wmi_win32_process'
+        });
+        return { spawned: true, daemonPid: pid, method: 'wmi_win32_process' };
+      }
+    } catch {}
   }
 
   const child = spawn(process.execPath, args, {
@@ -367,14 +476,36 @@ function spawnExitHelper(options = {}) {
   });
   child.unref();
 
-  writeJsonAtomic(lockPath, {
-    helperPid: child.pid,
-    watchPid,
-    watchProcess: watchProcess || null,
-    startedAt: new Date().toISOString()
+  writeJsonAtomic(daemonLockPath, {
+    pid: child.pid,
+    startedAt: new Date().toISOString(),
+    installDir: pinInstallDir || null,
+    method: 'node_detached'
   });
 
-  return { spawned: true, helperPid: child.pid, watchPid, watchProcess: watchProcess || null };
+  return { spawned: true, daemonPid: child.pid, method: 'node_detached' };
+}
+
+function requestApplyAndRelaunch(options = {}) {
+  const registry = options.registry || new PluginRegistry(options);
+  registry.ensureStorage();
+  if (options.repoRoot) {
+    syncRuntimeFiles(options.repoRoot, registry.layout.hubHome);
+  }
+  const reqPath = path.join(registry.layout.hubHome, 'relaunch_request.json');
+  writeJsonAtomic(reqPath, {
+    ts: Date.now(),
+    installDir: options.installDir || detectAntigravityResourcesDir() || null
+  });
+  const daemon = spawnGuardianDaemon({
+    registry,
+    installDir: options.installDir
+  });
+  return { ok: true, daemon, requestPath: reqPath };
+}
+
+function spawnExitHelper(options = {}) {
+  return spawnGuardianDaemon(options);
 }
 
 function checkAndProtect(options = {}) {
@@ -406,7 +537,9 @@ function checkAndProtect(options = {}) {
     };
   }
 
-  // If a verified staged patch is already prepared for this exact app.asar, do not overwrite it
+  const config = registry.loadConfig();
+
+  // If a verified staged patch is already prepared for this exact app.asar, ensure daemon is alive and return
   const curState = registry.loadState();
   if (
     curState.stagedPatch &&
@@ -416,12 +549,21 @@ function checkAndProtect(options = {}) {
   ) {
     try {
       if (!curState.stagedPatch.stagedSha256 || sha256File(stagedPath) === curState.stagedPatch.stagedSha256) {
+        let daemon = null;
+        if (config.guardian.autoReapplyOnUpdate !== false && !options.noSpawnExitHelper) {
+          daemon = spawnGuardianDaemon({
+            ...options,
+            registry,
+            installDir: resourcesDir
+          });
+        }
         return {
           state: 'staged_pending',
           asarPath,
           resourcesDir,
           stagedPath,
-          stagedPatch: curState.stagedPatch
+          stagedPatch: curState.stagedPatch,
+          daemon
         };
       }
     } catch {}
@@ -432,7 +574,6 @@ function checkAndProtect(options = {}) {
   backupVanillaAsar(asarPath, registry);
 
   const res = applyHubToAsar({ ...options, registry });
-  const config = registry.loadConfig();
 
   let exitHelper = null;
   if (
@@ -440,12 +581,10 @@ function checkAndProtect(options = {}) {
     config.guardian.autoReapplyOnUpdate !== false &&
     !options.noSpawnExitHelper
   ) {
-    const exe = config.guardian.autoRelaunch ? findAntigravityExecutable(resourcesDir) : null;
-    exitHelper = spawnExitHelper({
+    exitHelper = spawnGuardianDaemon({
       ...options,
       registry,
-      installDir: resourcesDir,
-      relaunchExe: exe
+      installDir: resourcesDir
     });
   }
 
@@ -511,30 +650,32 @@ function registerWindowsTask(options = {}) {
     return { supported: false, reason: 'Windows only' };
   }
   const registry = options.registry || new PluginRegistry(options);
-  const cliPath = path.join(registry.layout.runtimeDir, 'guardian_cli.cjs');
-  const installArg = options.installDir ? ` --install-dir "${options.installDir}"` : '';
-  const cmd = `"${process.execPath}" "${cliPath}" --once --hub-home "${registry.layout.hubHome}"${installArg}`;
+  const vbsPath = path.join(registry.layout.runtimeDir, 'start_guardian_hidden.vbs');
+  const daemonPath = path.join(registry.layout.runtimeDir, 'guardian_daemon.cjs');
+  const runCmd = isFile(vbsPath)
+    ? `wscript.exe "${vbsPath}"`
+    : `"${process.execPath}" "${daemonPath}" --hub-home "${registry.layout.hubHome}"`;
   try {
     execFileSync('schtasks', [
       '/Create',
       '/F',
       '/SC', 'ONLOGON',
       '/TN', GUARDIAN_TASK_NAME,
-      '/TR', cmd
+      '/TR', runCmd
     ], { stdio: 'pipe', windowsHide: true });
     return { supported: true, registered: true, method: 'schtasks', taskName: GUARDIAN_TASK_NAME };
   } catch {
-    // Standard users cannot create ONLOGON schtasks without elevation; fall back to HKCU Run
+    // Standard users cannot create ONLOGON schtasks without elevation; fall back to HKCU Run (hidden VBS)
     try {
       execFileSync('reg', [
         'add',
         WIN_RUN_KEY,
         '/v', GUARDIAN_TASK_NAME,
         '/t', 'REG_SZ',
-        '/d', cmd,
+        '/d', runCmd,
         '/f'
       ], { stdio: 'pipe', windowsHide: true });
-      return { supported: true, registered: true, method: 'hkcu_run', key: WIN_RUN_KEY, name: GUARDIAN_TASK_NAME };
+      return { supported: true, registered: true, method: 'hkcu_run', key: WIN_RUN_KEY, name: GUARDIAN_TASK_NAME, cmd: runCmd };
     } catch (regErr) {
       return { supported: true, registered: false, error: regErr instanceof Error ? regErr.message : String(regErr) };
     }
@@ -570,6 +711,9 @@ module.exports = {
   resolveAsarPaths,
   applyHubToAsar,
   applyStagedAsar,
+  getDaemonStatus,
+  spawnGuardianDaemon,
+  requestApplyAndRelaunch,
   spawnExitHelper,
   checkAndProtect,
   restoreVanilla,

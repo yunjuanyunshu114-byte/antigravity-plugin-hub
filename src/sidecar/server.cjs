@@ -9,6 +9,8 @@ const {
   resolveAsarPaths,
   applyHubToAsar,
   applyStagedAsar,
+  getDaemonStatus,
+  requestApplyAndRelaunch,
   checkAndProtect
 } = require('../core/guardian.cjs');
 const { inspectBootstrapStatus } = require('../core/bootstrap_templates.cjs');
@@ -179,7 +181,7 @@ class HubSidecarServer {
     }
 
     return {
-      hubVersion: '1.0.0',
+      hubVersion: '1.1.0',
       hubHome: this.registry.layout.hubHome,
       geminiHubPluginDir: this.registry.layout.geminiHubPluginDir,
       safeMode: Boolean(config.safeMode) || Number(state.bootAttempts || 0) >= 3,
@@ -189,6 +191,7 @@ class HubSidecarServer {
       asarStatus,
       hasStagedPatch: Boolean(stagedPath && isFile(stagedPath)),
       stagedPatch: state.stagedPatch,
+      daemonStatus: getDaemonStatus(this.registry.layout.hubHome),
       latestVanillaBackup: state.latestVanillaBackup,
       vanillaBackups,
       updateHistory: state.updateHistory || [],
@@ -393,6 +396,19 @@ class HubSidecarServer {
         installDir: this.installDir
       });
       sendJson(res, 200, applyRes);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/core/apply-and-relaunch') {
+      const resLaunch = requestApplyAndRelaunch({
+        registry: this.registry,
+        installDir: this.installDir,
+        repoRoot: this.repoRoot
+      });
+      sendJson(res, 200, {
+        ...resLaunch,
+        message: '守护进程将在 1 秒内关闭 Antigravity、应用补丁并自动重启'
+      });
       return;
     }
 

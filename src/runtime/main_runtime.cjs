@@ -115,7 +115,14 @@ function buildPreloadBundlePayload(registry, isSafeModeOverride) {
     }
   }
 
-  return { safeMode: isSafeMode, serverInfo, plugins };
+  const hasStagedPatch = Boolean(
+    state.stagedPatch &&
+    state.stagedPatch.stagedPath &&
+    isFile(state.stagedPatch.stagedPath)
+  );
+  const errorCount = Object.values(state.runtimeStatuses || {}).filter((s) => s && s.status === 'error').length;
+
+  return { safeMode: isSafeMode, serverInfo, hasStagedPatch, errorCount, plugins };
 }
 
 function collectSessionPreloads(registry, isSafeMode) {
@@ -145,18 +152,48 @@ function collectSessionPreloads(registry, isSafeMode) {
   return out;
 }
 
-function attachSessionPreloadHook(electronMod, getPreloadsFn) {
+function attachSessionPreloadHook(electronMod, getPreloadsFn, logger) {
   if (!electronMod) return;
+
   const attachSession = (ses) => {
-    if (!ses || typeof ses.setPreloads !== 'function' || ses.__agHubPreloadHooked) return;
+    if (!ses) return;
+    const hubList = getPreloadsFn();
+
+    // Electron 35+ preferred API: registerPreloadScript({ type: 'frame', filePath })
+    if (typeof ses.registerPreloadScript === 'function') {
+      const existing = new Set();
+      try {
+        const currentScripts = typeof ses.getPreloadScripts === 'function' ? ses.getPreloadScripts() : [];
+        for (const sc of currentScripts || []) {
+          if (sc && sc.filePath) existing.add(path.resolve(String(sc.filePath)));
+        }
+      } catch {}
+
+      for (const filePath of hubList) {
+        const resolved = path.resolve(String(filePath));
+        if (existing.has(resolved)) continue;
+        try {
+          ses.registerPreloadScript({ type: 'frame', filePath: resolved });
+          existing.add(resolved);
+        } catch (err) {
+          if (typeof logger === 'function') {
+            logger(`registerPreloadScript 失败 (${resolved}): ${err && err.message ? err.message : String(err)}`);
+          }
+        }
+      }
+      return;
+    }
+
+    // Legacy Electron fallback: wrap setPreloads on defaultSession only
+    if (typeof ses.setPreloads !== 'function' || ses.__agHubPreloadHooked) return;
     ses.__agHubPreloadHooked = true;
     const origSetPreloads = ses.setPreloads.bind(ses);
     ses.setPreloads = (list) => {
       const base = Array.isArray(list) ? list : [];
-      const hubList = getPreloadsFn();
+      const latestHub = getPreloadsFn();
       const merged = [];
       const seen = new Set();
-      for (const p of [...base, ...hubList]) {
+      for (const p of [...base, ...latestHub]) {
         if (!p) continue;
         const norm = path.resolve(String(p));
         if (!seen.has(norm)) {
@@ -170,18 +207,31 @@ function attachSessionPreloadHook(electronMod, getPreloadsFn) {
     ses.setPreloads(cur);
   };
 
-  if (electronMod.session && electronMod.session.defaultSession) {
-    attachSession(electronMod.session.defaultSession);
-  }
+  const attachDefaultSession = () => {
+    try {
+      if (electronMod.session && electronMod.session.defaultSession) {
+        attachSession(electronMod.session.defaultSession);
+      }
+    } catch {}
+  };
+
   const app = electronMod.app;
-  if (app && typeof app.on === 'function') {
-    app.on('session-created', (ses) => attachSession(ses));
+  if (app && typeof app.isReady === 'function' && app.isReady()) {
+    attachDefaultSession();
+  } else {
+    attachDefaultSession();
+  }
+
+  // Only attach to defaultSession (do NOT hook session-created: scriptJail/captureWindow reject preloads on non-default partitions).
+  // Prepend before app.whenReady() host handlers so preloads are registered before createWindow().
+  if (app) {
+    if (typeof app.prependOnceListener === 'function') {
+      app.prependOnceListener('ready', attachDefaultSession);
+    } else if (typeof app.once === 'function') {
+      app.once('ready', attachDefaultSession);
+    }
     if (typeof app.whenReady === 'function') {
-      Promise.resolve(app.whenReady()).then(() => {
-        if (electronMod.session && electronMod.session.defaultSession) {
-          attachSession(electronMod.session.defaultSession);
-        }
-      }).catch(() => {});
+      Promise.resolve(app.whenReady()).then(attachDefaultSession).catch(() => {});
     }
   }
 }
@@ -233,8 +283,12 @@ function bootMainRuntime(options = {}) {
     hubElectron.ipcMain.handle('ag-hub:get-preload-bundle', () => buildPreloadBundlePayload(registry));
   }
 
-  // Register native Electron session preloads (works under sandbox: true without fs in renderer)
-  attachSessionPreloadHook(electronMod, () => collectSessionPreloads(registry, isSafeMode));
+  // Register native Electron defaultSession preloads (works under sandbox: true without fs in renderer)
+  attachSessionPreloadHook(
+    electronMod,
+    () => collectSessionPreloads(registry, isSafeMode),
+    (msg) => registry.appendLog('hub', 'warn', msg)
+  );
 
   const plugins = registry.listPlugins();
   const runtimeStatuses = {};
@@ -292,7 +346,7 @@ function bootMainRuntime(options = {}) {
       pluginId: plugin.id,
       pluginDir: plugin.pluginDir,
       dataDir: plugin.dataDir,
-      hubVersion: '1.0.0',
+      hubVersion: '1.1.0',
       getSettings: () => {
         const cur = registry.getPlugin(plugin.id);
         return cur ? cur.settings : {};

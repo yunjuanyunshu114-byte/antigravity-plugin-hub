@@ -1,7 +1,7 @@
 {
   "name": "ag-plugin-hub",
   "displayName": "Antigravity 插件管理中心 · Plugin Hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "统一接管 app.asar 插件接口的 Antigravity 插件管理中心：支持多插件隔离并发运行、冲突自动检测与槽位错位协调、传统 HUD/汉化/补丁插件兼容适配，以及客户端更新免重装自动守护。",
   "suggestedPrompts": [
     "打开 Antigravity 插件管理中心，查看已安装插件与冲突状态",

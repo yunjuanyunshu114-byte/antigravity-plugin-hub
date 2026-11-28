@@ -1,13 +1,13 @@
 # Antigravity 插件管理中心（Antigravity Plugin Hub）
 
-[![version](https://img.shields.io/badge/version-v1.0.0-7c3aed.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-plugin-hub/releases)
+[![version](https://img.shields.io/badge/version-v1.1.0-1a73e8.svg)](https://github.com/yunjuanyunshu114-byte/antigravity-plugin-hub/releases)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-10b981.svg)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 一个专为 **Google Antigravity** 设计的**统一插件宿主、冲突隔离层、应用内管理窗口与客户端更新免重装守护器**。
 
 - GitHub 仓库：`https://github.com/yunjuanyunshu114-byte/antigravity-plugin-hub`
-- 下载发布包：前往 [Releases 页面](https://github.com/yunjuanyunshu114-byte/antigravity-plugin-hub/releases) 下载 `antigravity-plugin-hub-v1.0.0.zip`，或直接 `git clone https://github.com/yunjuanyunshu114-byte/antigravity-plugin-hub.git`
+- 下载发布包：前往 [Releases 页面](https://github.com/yunjuanyunshu114-byte/antigravity-plugin-hub/releases) 下载 `antigravity-plugin-hub-v1.1.0.zip`，或直接 `git clone https://github.com/yunjuanyunshu114-byte/antigravity-plugin-hub.git`
 
 ## 为什么需要 Plugin Hub？
 
@@ -41,8 +41,8 @@ Antigravity resources/app.asar (仅注入 ~2KB 极简引导块)
   - `legacy-i18n`：自动识别 `locales/*.json` / `zh-cn.json` / `translations.json` 本地化词表，转换为统一节流 DOM 补丁。
   - `legacy-patch`：自动识别 `patches.json`，在合并前进行区间重叠干跑校验并由虚拟补丁层统一合成。
 - **应用内管理窗口（双入口）**：
+  - **左侧栏原生入口**：在左侧导航栏 **`自定义`（Customizations）** 下方新增 **`插件管理`** 一栏，样式与 Antigravity 统一并随浅色/深色模式实时切换（也可按 **`Alt + Shift + P`** 快捷键呼出）。
   - **官方 Sidecar 侧栏**：安装后可直接在 Antigravity 对话中使用 `[插件管理中心](sidecar://ag-plugin-hub/plugin-hub/ui.html)` 或从侧栏 `+` 菜单打开。
-  - **应用内弹窗**：点击界面右上角浮动胶囊 **`🧩 插件中心`** 或按下 **`Alt + Shift + P`** 直接弹出管理窗口。
 - **三层免重装更新守护**：
   1. **Sidecar 运行时守护**：在 Antigravity 运行期间每 60 秒巡检 `app.asar`；一旦发现被官方更新覆盖为原版，立即自动备份新版原包、构建并暂存带引导层的新包（`app.asar.hub-staged`），并拉起轻量退出监听进程，在用户关闭 Antigravity 的瞬间自动替换生效。
   2. **智能启动器（`启动Antigravity(自动守护).bat` / `node setup.cjs --launch`）**：启动前 150ms 内检测并在需要时无缝重挂载后打开客户端。

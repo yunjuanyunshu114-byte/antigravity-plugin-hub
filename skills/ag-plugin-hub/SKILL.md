@@ -9,7 +9,7 @@ description: 打开或管理 Antigravity 插件管理中心（Plugin Hub），�
 
 1. 直接在回复中提供原生 Sidecar 面板快捷入口链接：
    `[插件管理中心](sidecar://ag-plugin-hub/plugin-hub/ui.html)`
-2. 也可提醒用户在 Antigravity 主界面内点击右上角浮动胶囊 **`🧩 插件中心`** 或按下快捷键 **`Alt + Shift + P`** 直接唤起应用内管理窗口。
+2. 也可提醒用户在 Antigravity 左侧栏 **`自定义`** 下方直接点击 **`插件管理`**（随浅色/深色主题自动适配），或按下快捷键 **`Alt + Shift + P`** 唤起应用内管理窗口。
 3. 常用维护命令（仓库目录下）：
    - `node setup.cjs --check`：查看 `app.asar` 核心引导挂载与插件清单状态
    - `node setup.cjs --doctor`：执行安装与守护契约自检

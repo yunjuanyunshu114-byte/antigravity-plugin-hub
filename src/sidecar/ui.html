@@ -1,24 +1,64 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Antigravity 插件管理中心 · Plugin Hub</title>
+  <title>插件管理 · Antigravity Plugin Hub</title>
   <script src="/preload.js"></script>
   <style>
-    :root {
-      --bg-primary: var(--color-background-primary, #0f121a);
-      --bg-secondary: var(--color-background-secondary, #171c28);
-      --bg-tertiary: var(--color-background-tertiary, #202738);
-      --text-primary: var(--color-text-primary, #f1f5f9);
-      --text-secondary: var(--color-text-secondary, #94a3b8);
-      --border-color: var(--color-border-primary, rgba(148, 163, 184, 0.22));
-      --accent: #7c3aed;
-      --accent-soft: rgba(124, 58, 237, 0.16);
-      --ok: #10b981;
-      --warn: #f59e0b;
-      --err: #ef4444;
+    :root, [data-theme="light"] {
+      --bg-primary: var(--color-background-primary, #ffffff);
+      --bg-secondary: var(--color-background-secondary, #f7f8fa);
+      --bg-tertiary: var(--color-background-tertiary, #eef0f4);
+      --text-primary: var(--color-text-primary, #1f2937);
+      --text-secondary: var(--color-text-secondary, #6b7280);
+      --border-color: var(--color-border-primary, #e5e7eb);
+      --accent: #1a73e8;
+      --accent-hover: #1557b0;
+      --accent-soft: rgba(26, 115, 232, 0.10);
+      --accent-text: #1a73e8;
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.10);
+      --ok-border: rgba(5, 150, 105, 0.30);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.10);
+      --warn-border: rgba(217, 119, 6, 0.32);
+      --err: #dc2626;
+      --err-soft: rgba(220, 38, 38, 0.09);
+      --err-border: rgba(220, 38, 38, 0.30);
+      --switch-off: #cbd5e1;
+      --log-bg: #f8fafc;
+      --log-fg: #1e293b;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.12);
       --font-sans: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+    }
+
+    [data-theme="dark"] {
+      --bg-primary: var(--color-background-primary, #111318);
+      --bg-secondary: var(--color-background-secondary, #181b22);
+      --bg-tertiary: var(--color-background-tertiary, #222631);
+      --text-primary: var(--color-text-primary, #f3f4f6);
+      --text-secondary: var(--color-text-secondary, #9ca3af);
+      --border-color: var(--color-border-primary, rgba(255, 255, 255, 0.11));
+      --accent: #60a5fa;
+      --accent-hover: #3b82f6;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --accent-text: #93c5fd;
+      --ok: #34d399;
+      --ok-soft: rgba(16, 185, 129, 0.14);
+      --ok-border: rgba(52, 211, 153, 0.35);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(251, 191, 36, 0.35);
+      --err: #f87171;
+      --err-soft: rgba(239, 68, 68, 0.14);
+      --err-border: rgba(248, 113, 113, 0.38);
+      --switch-off: #374151;
+      --log-bg: #0c0e13;
+      --log-fg: #e2e8f0;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.20);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
 
     * { box-sizing: border-box; }
@@ -30,6 +70,7 @@
       font-family: var(--font-sans);
       font-size: 13px;
       line-height: 1.5;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .app {
@@ -39,14 +80,21 @@
     }
 
     header {
-      padding: 14px 18px;
-      background: var(--bg-secondary);
+      padding: 12px 18px;
+      background: var(--bg-primary);
       border-bottom: 1px solid var(--border-color);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+    }
+    body.embed-modal header {
+      padding: 9px 18px;
+      background: var(--bg-secondary);
+    }
+    body.embed-modal .brand {
+      display: none;
     }
 
     .brand {
@@ -55,18 +103,17 @@
       gap: 10px;
     }
     .brand-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
-      color: #fff;
-      font-weight: 700;
+      color: var(--text-primary);
     }
-    .brand-title { font-size: 15px; font-weight: 700; }
+    .brand-title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
     .brand-sub { font-size: 11px; color: var(--text-secondary); }
 
     .header-actions {
@@ -74,6 +121,7 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      margin-left: auto;
     }
 
     .pill {
@@ -82,20 +130,21 @@
       gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 500;
       border: 1px solid var(--border-color);
-      background: var(--bg-tertiary);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
     }
-    .pill.ok { border-color: rgba(16,185,129,0.45); color: #34d399; background: rgba(16,185,129,0.12); }
-    .pill.warn { border-color: rgba(245,158,11,0.45); color: #fbbf24; background: rgba(245,158,11,0.12); }
-    .pill.err { border-color: rgba(239,68,68,0.45); color: #f87171; background: rgba(239,68,68,0.12); }
+    .pill.ok { border-color: var(--ok-border); color: var(--ok); background: var(--ok-soft); }
+    .pill.warn { border-color: var(--warn-border); color: var(--warn); background: var(--warn-soft); }
+    .pill.err { border-color: var(--err-border); color: var(--err); background: var(--err-soft); }
 
     nav.tabs {
       display: flex;
-      gap: 4px;
-      padding: 8px 18px 0;
-      background: var(--bg-secondary);
+      gap: 2px;
+      padding: 0 18px;
+      background: var(--bg-primary);
       border-bottom: 1px solid var(--border-color);
       overflow-x: auto;
     }
@@ -104,21 +153,24 @@
       border: 0;
       border-bottom: 2px solid transparent;
       color: var(--text-secondary);
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
+      transition: color 0.14s ease, border-color 0.14s ease;
     }
+    .tab-btn:hover { color: var(--text-primary); }
     .tab-btn.active {
       color: var(--text-primary);
+      font-weight: 600;
       border-bottom-color: var(--accent);
     }
 
     main {
       flex: 1;
       padding: 16px 18px 28px;
-      max-width: 1100px;
+      max-width: 1060px;
       width: 100%;
       margin: 0 auto;
     }
@@ -135,7 +187,7 @@
     }
 
     input[type="text"], input[type="number"], textarea, select {
-      background: var(--bg-secondary);
+      background: var(--bg-primary);
       color: var(--text-primary);
       border: 1px solid var(--border-color);
       border-radius: 8px;
@@ -143,35 +195,48 @@
       font-family: inherit;
       font-size: 12.5px;
       outline: none;
+      transition: border-color 0.14s ease;
     }
-    input[type="text"]:focus, textarea:focus {
+    input[type="text"]:focus, input[type="number"]:focus, textarea:focus, select:focus {
       border-color: var(--accent);
     }
 
     button.btn {
-      background: var(--bg-tertiary);
+      background: var(--bg-secondary);
       color: var(--text-primary);
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      padding: 6px 12px;
+      padding: 6px 11px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
     }
-    button.btn:hover { filter: brightness(1.12); }
-    button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.btn.danger { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
-    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.btn:hover { background: var(--bg-tertiary); }
+    button.btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    [data-theme="dark"] button.btn.primary { color: #0b1220; font-weight: 600; }
+    button.btn.danger {
+      background: var(--err-soft);
+      border-color: var(--err-border);
+      color: var(--err);
+    }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .card {
       background: var(--bg-secondary);
       border: 1px solid var(--border-color);
-      border-radius: 11px;
+      border-radius: 10px;
       padding: 13px 15px;
       margin-bottom: 10px;
+      box-shadow: var(--shadow-sm);
     }
     .card-header {
       display: flex;
@@ -183,68 +248,70 @@
     .plugin-title {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       flex-wrap: wrap;
-      font-weight: 700;
-      font-size: 14px;
+      font-weight: 600;
+      font-size: 13.5px;
     }
     .badge {
       font-size: 10.5px;
-      padding: 2px 7px;
+      padding: 1.5px 7px;
       border-radius: 6px;
-      font-weight: 600;
-      background: var(--bg-tertiary);
+      font-weight: 500;
+      background: var(--bg-primary);
       color: var(--text-secondary);
       border: 1px solid var(--border-color);
     }
-    .badge.ok { color: #34d399; border-color: rgba(16,185,129,0.4); }
-    .badge.warn { color: #fbbf24; border-color: rgba(245,158,11,0.4); }
-    .badge.err { color: #f87171; border-color: rgba(239,68,68,0.4); }
-    .badge.accent { color: #c4b5fd; border-color: rgba(139,92,246,0.45); background: var(--accent-soft); }
+    .badge.ok { color: var(--ok); border-color: var(--ok-border); background: var(--ok-soft); }
+    .badge.warn { color: var(--warn); border-color: var(--warn-border); background: var(--warn-soft); }
+    .badge.err { color: var(--err); border-color: var(--err-border); background: var(--err-soft); }
+    .badge.accent { color: var(--accent-text); border-color: var(--accent-soft); background: var(--accent-soft); }
 
     .muted { color: var(--text-secondary); font-size: 12px; }
-    .plugin-desc { margin: 6px 0 8px; color: var(--text-secondary); font-size: 12.5px; }
+    .plugin-desc { margin: 5px 0 8px; color: var(--text-secondary); font-size: 12.5px; }
     .plugin-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-secondary); }
 
     .switch {
       position: relative;
       display: inline-block;
-      width: 38px;
-      height: 21px;
+      width: 36px;
+      height: 20px;
+      flex-shrink: 0;
     }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
       position: absolute;
       inset: 0;
       cursor: pointer;
-      background: #334155;
+      background: var(--switch-off);
       border-radius: 999px;
       transition: .18s;
     }
     .slider:before {
       content: "";
       position: absolute;
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       left: 3px;
       top: 3px;
-      background: #fff;
+      background: #ffffff;
       border-radius: 50%;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.18);
       transition: .18s;
     }
     .switch input:checked + .slider { background: var(--ok); }
-    .switch input:checked + .slider:before { transform: translateX(17px); }
+    .switch input:checked + .slider:before { transform: translateX(16px); }
 
     .dropzone {
-      border: 2px dashed var(--border-color);
-      border-radius: 12px;
-      padding: 26px;
+      border: 1.5px dashed var(--border-color);
+      border-radius: 10px;
+      padding: 24px;
       text-align: center;
-      background: rgba(124,58,237,0.04);
+      background: var(--bg-primary);
       cursor: pointer;
       transition: border-color .15s, background .15s;
     }
-    .dropzone.dragover {
+    .dropzone:hover, .dropzone.dragover {
       border-color: var(--accent);
       background: var(--accent-soft);
     }
@@ -260,20 +327,22 @@
       right: 16px;
       bottom: 16px;
       z-index: 9999;
-      background: var(--bg-tertiary);
+      background: var(--bg-primary);
+      color: var(--text-primary);
       border: 1px solid var(--border-color);
       border-radius: 10px;
       padding: 10px 14px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      box-shadow: var(--shadow-md);
       max-width: 380px;
       display: none;
+      font-size: 12.5px;
     }
     .toast.show { display: block; }
 
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.6);
+      background: rgba(15, 23, 42, 0.45);
       display: none;
       align-items: center;
       justify-content: center;
@@ -284,17 +353,20 @@
       width: min(560px, 92vw);
       max-height: 84vh;
       overflow: auto;
-      background: var(--bg-secondary);
+      background: var(--bg-primary);
+      color: var(--text-primary);
       border: 1px solid var(--border-color);
       border-radius: 12px;
       padding: 16px 18px;
+      box-shadow: var(--shadow-md);
     }
 
     pre.log-box {
-      background: #090b10;
+      background: var(--log-bg);
+      color: var(--log-fg);
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      padding: 10px;
+      padding: 10px 12px;
       max-height: 320px;
       overflow: auto;
       font-size: 11.5px;
@@ -304,6 +376,7 @@
     }
     code {
       background: var(--bg-tertiary);
+      color: var(--text-primary);
       padding: 1px 5px;
       border-radius: 4px;
       font-family: ui-monospace, Consolas, monospace;
@@ -315,16 +388,23 @@
 <div class="app">
   <header>
     <div class="brand">
-      <div class="brand-icon">🧩</div>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+      </div>
       <div>
-        <div class="brand-title">Antigravity 插件管理中心</div>
+        <div class="brand-title">插件管理</div>
         <div class="brand-sub" id="hub-home-label">正在连接 Plugin Hub 服务...</div>
       </div>
     </div>
     <div class="header-actions">
       <span id="core-status-pill" class="pill">检测中...</span>
-      <button id="btn-header-repair" class="btn primary" style="display:none">⚡ 一键应用/修复核心</button>
-      <button id="btn-refresh-all" class="btn">🔄 刷新</button>
+      <button id="btn-header-repair" class="btn primary" style="display:none">一键应用并重启</button>
+      <button id="btn-refresh-all" class="btn">刷新</button>
     </div>
   </header>
 
@@ -355,10 +435,9 @@
     <!-- Tab 2: Install Plugins -->
     <section id="tab-install" class="panel">
       <div class="card">
-        <div class="plugin-title">📦 上传插件压缩包 (.zip)</div>
+        <div class="plugin-title">上传插件压缩包 (.zip)</div>
         <p class="muted">支持 Hub 原生插件、传统 <code>app.asar</code> 补丁项目、<code>gemini-neko-cockpit</code> 类 HUD 插件或 GitHub 下载的 ZIP 包。</p>
         <div id="zip-dropzone" class="dropzone">
-          <div style="font-size:22px;margin-bottom:6px">📥</div>
           <div><strong>点击选择</strong>或将 <code>.zip</code> 插件压缩包拖拽到这里</div>
           <div class="muted" style="margin-top:4px">导入前自动预览清单与冲突分析</div>
           <input id="zip-file-input" type="file" accept=".zip" style="display:none" />
@@ -367,7 +446,7 @@
 
       <div class="grid-2">
         <div class="card">
-          <div class="plugin-title">📁 从本地文件夹导入</div>
+          <div class="plugin-title">从本地文件夹导入</div>
           <p class="muted">输入已解压插件或仓库的绝对路径：</p>
           <div style="display:flex;gap:8px;margin-top:8px">
             <input id="local-path-input" type="text" placeholder="例如：D:\Plugins\my-plugin" style="flex:1" />
@@ -377,7 +456,7 @@
         </div>
 
         <div class="card">
-          <div class="plugin-title">🌐 从 GitHub / URL 安装</div>
+          <div class="plugin-title">从 GitHub / URL 安装</div>
           <p class="muted">输入 GitHub 仓库地址或直链 <code>.zip</code> HTTPS URL：</p>
           <div style="display:flex;gap:8px;margin-top:8px">
             <input id="url-input" type="text" placeholder="https://github.com/owner/repo" style="flex:1" />
@@ -389,7 +468,7 @@
       <div id="preview-box" class="card" style="display:none"></div>
 
       <div class="card">
-        <div class="plugin-title">✨ 内置示例插件（一键体验多插件共跑与防重叠）</div>
+        <div class="plugin-title">内置示例插件（体验多插件共跑与防重叠）</div>
         <p class="muted">两个示例均申请右下角 <code>bottom-right</code> 槽位，可直接验证 Hub 的自动错位排布与实时热切换。</p>
         <div id="examples-list" class="grid-2" style="margin-top:10px"></div>
       </div>
@@ -398,18 +477,18 @@
     <!-- Tab 3: Conflicts & Logs -->
     <section id="tab-conflicts" class="panel">
       <div class="card">
-        <div class="plugin-title">🛡️ 冲突诊断报告</div>
+        <div class="plugin-title">冲突诊断报告</div>
         <div id="conflicts-container" style="margin-top:8px"></div>
       </div>
 
       <div class="card">
-        <div class="plugin-title">📐 界面槽位占用分布</div>
+        <div class="plugin-title">界面槽位占用分布</div>
         <div id="slots-container" style="margin-top:8px"></div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <div class="plugin-title">📜 运行时隔离日志</div>
+          <div class="plugin-title">运行时隔离日志</div>
           <div style="display:flex;gap:8px">
             <select id="log-plugin-filter"><option value="">全部插件</option></select>
             <button id="btn-refresh-logs" class="btn">刷新日志</button>
@@ -424,21 +503,22 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="plugin-title">🧬 app.asar 单口引导层状态</div>
+            <div class="plugin-title">app.asar 单口引导层状态</div>
             <div class="muted" id="core-asar-path">未检测到 Antigravity resources/app.asar</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button id="btn-core-check" class="btn">🔍 立即检测更新</button>
-            <button id="btn-core-patch" class="btn primary">🔧 重建并应用核心引导</button>
-            <button id="btn-core-apply-staged" class="btn" style="display:none">📦 应用暂存补丁</button>
+            <button id="btn-core-check" class="btn">立即检测更新</button>
+            <button id="btn-core-patch" class="btn primary">重建并应用核心引导</button>
+            <button id="btn-core-apply-staged" class="btn" style="display:none">应用暂存补丁</button>
+            <button id="btn-core-apply-relaunch" class="btn primary" style="display:none">一键应用并重启</button>
           </div>
         </div>
         <div id="core-details" style="margin-top:12px"></div>
       </div>
 
       <div class="card">
-        <div class="plugin-title">🛡️ 更新免重装守护设置</div>
-        <p class="muted">当 Antigravity 客户端官方升级覆盖 <code>app.asar</code> 时，Hub 后台守护会自动备份新版原包、暂存引导层并在客户端关闭时无缝自动恢复，您的所有插件和配置均保存在外部目录中，无需重新安装。</p>
+        <div class="plugin-title">更新免重装守护设置</div>
+        <p class="muted">当 Antigravity 客户端官方升级覆盖 <code>app.asar</code> 时，Hub 独立守护进程会自动备份新版原包、暂存引导层并在客户端关闭时无缝自动恢复，您的所有插件和配置均保存在外部目录中，无需重新安装。</p>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
           <label style="display:flex;align-items:center;justify-content:space-between;gap:12px">
             <span>检测到 Antigravity 更新后自动暂存并在退出时恢复核心引导</span>
@@ -458,7 +538,7 @@
       </div>
 
       <div class="card">
-        <div class="plugin-title">🗂️ 原版 app.asar 备份与更新历史</div>
+        <div class="plugin-title">原版 app.asar 备份与更新历史</div>
         <div id="backups-list" style="margin-top:8px"></div>
       </div>
     </section>
@@ -488,6 +568,68 @@
   const boot = window.__SIDECAR_BOOT__ || {};
   const token = params.get('token') || boot.token || (window.sidecar && window.sidecar.token) || '';
 
+  if (params.get('embed') === 'modal') {
+    document.body.classList.add('embed-modal');
+  }
+
+  function applyResolvedTheme(theme) {
+    const normalized = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', normalized);
+    document.documentElement.style.colorScheme = normalized;
+  }
+
+  function inferThemeFromColor(colorStr) {
+    if (!colorStr) return null;
+    const hex = String(colorStr).trim();
+    let r, g, b;
+    const mHex = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex);
+    if (mHex) {
+      let h = mHex[1];
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      r = parseInt(h.slice(0, 2), 16);
+      g = parseInt(h.slice(2, 4), 16);
+      b = parseInt(h.slice(4, 6), 16);
+    } else {
+      const mRgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(hex);
+      if (!mRgb) return null;
+      r = Number(mRgb[1]);
+      g = Number(mRgb[2]);
+      b = Number(mRgb[3]);
+    }
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.5 ? 'light' : 'dark';
+  }
+
+  function initThemeSync() {
+    const qTheme = params.get('theme');
+    if (qTheme === 'light' || qTheme === 'dark') {
+      applyResolvedTheme(qTheme);
+    } else if (typeof window.matchMedia === 'function') {
+      applyResolvedTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    }
+
+    if (typeof window.matchMedia === 'function') {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      mq.addEventListener?.('change', (ev) => {
+        if (!params.get('theme')) applyResolvedTheme(ev.matches ? 'dark' : 'light');
+      });
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!event.data || event.data.type !== 'theme-change') return;
+      const payload = event.data.payload || {};
+      if (payload.theme === 'light' || payload.theme === 'dark') {
+        applyResolvedTheme(payload.theme);
+        return;
+      }
+      const vars = payload.cssVariables || {};
+      const bg = vars['--color-background-primary'] || vars['--background'];
+      const inferred = inferThemeFromColor(bg);
+      if (inferred) applyResolvedTheme(inferred);
+    });
+  }
+  initThemeSync();
+
   const state = {
     status: null,
     plugins: [],
@@ -508,7 +650,7 @@
   function showToast(msg, isErr) {
     const el = document.getElementById('toast');
     el.textContent = msg;
-    el.style.borderColor = isErr ? 'rgba(239,68,68,0.6)' : 'rgba(16,185,129,0.5)';
+    el.style.borderColor = isErr ? 'var(--err-border)' : 'var(--ok-border)';
     el.classList.add('show');
     clearTimeout(el._timer);
     el._timer = setTimeout(() => el.classList.remove('show'), 4200);
@@ -552,7 +694,7 @@
 
     if (s.safeMode) {
       pill.className = 'pill warn';
-      pill.textContent = '🛡️ 安全模式已开启';
+      pill.textContent = '安全模式已开启';
       repairBtn.style.display = 'none';
     } else if (!s.asarStatus || !s.asarStatus.exists) {
       pill.className = 'pill warn';
@@ -560,18 +702,18 @@
       repairBtn.style.display = 'none';
     } else if (s.hasStagedPatch) {
       pill.className = 'pill warn';
-      pill.textContent = '⏳ 已暂存更新补丁（退出客户端后自动生效）';
+      pill.textContent = '已暂存更新补丁（退出后自动生效）';
       repairBtn.style.display = 'inline-flex';
-      repairBtn.textContent = '尝试立即应用暂存';
+      repairBtn.textContent = '一键应用并重启';
     } else if (s.asarStatus.mainPatched) {
       pill.className = 'pill ok';
       pill.textContent = '● 核心引导已挂载 · 多插件隔离运行';
       repairBtn.style.display = 'none';
     } else {
       pill.className = 'pill err';
-      pill.textContent = '⚠️ 核心未挂载（可能刚更新）';
+      pill.textContent = '核心未挂载（可能刚更新）';
       repairBtn.style.display = 'inline-flex';
-      repairBtn.textContent = '⚡ 一键挂载核心';
+      repairBtn.textContent = '一键挂载核心';
     }
   }
 
@@ -602,13 +744,13 @@
       const domCount = (p.domPatches || []).length;
       const slotInfo = p.slot && p.slot !== 'none' ? '槽位: ' + escapeHtml(p.slot) : '无固定槽位';
       const errBlock = p.runtimeError
-        ? `<div class="muted" style="color:#fca5a5;margin-top:6px">错误详情: ${escapeHtml(p.runtimeError)}</div>`
+        ? `<div class="muted" style="color:var(--err);margin-top:6px">错误详情: ${escapeHtml(p.runtimeError)}</div>`
         : '';
 
       return `
         <div class="card" data-id="${escapeHtml(p.id)}">
           <div class="card-header">
-            <div>
+            <div style="flex:1;min-width:220px">
               <div class="plugin-title">
                 <span>${escapeHtml(p.name)}</span>
                 <span class="badge">v${escapeHtml(p.version)}</span>
@@ -622,15 +764,15 @@
                 <span>IPC: ${ipcCount}</span>
                 ${patchCount ? `<span>静态补丁: ${patchCount} 条</span>` : ''}
                 ${domCount ? `<span>DOM 规则: ${domCount} 条</span>` : ''}
-                <span>${p.hotReloadable ? '⚡ 支持热开关' : '🔄 需重启生效'}</span>
+                <span>${p.hotReloadable ? '支持热开关' : '需重启生效'}</span>
               </div>
               ${errBlock}
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <button class="btn" data-act="up" data-id="${escapeHtml(p.id)}" ${idx === 0 ? 'disabled' : ''} title="提高优先级">↑</button>
               <button class="btn" data-act="down" data-id="${escapeHtml(p.id)}" ${idx === filtered.length - 1 ? 'disabled' : ''} title="降低优先级">↓</button>
-              <button class="btn" data-act="settings" data-id="${escapeHtml(p.id)}">⚙️ 设置</button>
-              <button class="btn danger" data-act="uninstall" data-id="${escapeHtml(p.id)}">🗑️</button>
+              <button class="btn" data-act="settings" data-id="${escapeHtml(p.id)}">设置</button>
+              <button class="btn danger" data-act="uninstall" data-id="${escapeHtml(p.id)}">卸载</button>
               <label class="switch" title="启用 / 禁用">
                 <input type="checkbox" data-act="toggle" data-id="${escapeHtml(p.id)}" ${p.enabled ? 'checked' : ''} />
                 <span class="slider"></span>
@@ -668,10 +810,10 @@
 
       const items = [...(c.conflicts || [])];
       if (items.length === 0 && (!c.runtimeCollisions || c.runtimeCollisions.length === 0)) {
-        cc.innerHTML = '<div class="muted" style="color:#34d399">✅ 当前启用的所有插件未发现冲突。</div>';
+        cc.innerHTML = '<div class="muted" style="color:var(--ok)">当前启用的所有插件未发现冲突。</div>';
       } else {
         let html = items.map((item) => `
-          <div class="card" style="border-color:${item.severity === 'error' ? 'rgba(239,68,68,0.45)' : 'rgba(245,158,11,0.45)'}">
+          <div class="card" style="border-color:${item.severity === 'error' ? 'var(--err-border)' : 'var(--warn-border)'}">
             <div class="plugin-title">
               <span class="badge ${item.severity === 'error' ? 'err' : 'warn'}">${item.severity === 'error' ? '阻塞冲突' : '自动协调提醒'}</span>
               <span>${escapeHtml(item.message)}</span>
@@ -681,7 +823,7 @@
         `).join('');
         if (c.runtimeCollisions && c.runtimeCollisions.length > 0) {
           html += c.runtimeCollisions.map((rc) => `
-            <div class="card" style="border-color:rgba(245,158,11,0.45)">
+            <div class="card" style="border-color:var(--warn-border)">
               <div class="plugin-title">
                 <span class="badge warn">运行时 IPC 拦截</span>
                 <span>通道 <code>${escapeHtml(rc.channel)}</code> 归属 <code>${escapeHtml(rc.ownerPluginId)}</code>，已拦截 <code>${escapeHtml(rc.contenderPluginId)}</code></span>
@@ -727,8 +869,10 @@
     document.getElementById('toggle-auto-reapply').checked = Boolean(s.guardian && s.guardian.autoReapplyOnUpdate);
     document.getElementById('toggle-safe-mode').checked = Boolean(s.safeMode);
     document.getElementById('btn-core-apply-staged').style.display = s.hasStagedPatch ? 'inline-flex' : 'none';
+    document.getElementById('btn-core-apply-relaunch').style.display = s.hasStagedPatch ? 'inline-flex' : 'none';
 
     const a = s.asarStatus || {};
+    const d = s.daemonStatus || {};
     const markersHtml = (a.thirdPartyMarkers && a.thirdPartyMarkers.length > 0)
       ? a.thirdPartyMarkers.map((m) => `<span class="badge ok">${escapeHtml(m.label)}</span>`).join(' ')
       : '<span class="muted">无</span>';
@@ -742,6 +886,10 @@
         <div>
           <div class="muted">渲染预加载入口 (${escapeHtml(a.preloadEntry || '-')})</div>
           <div>${a.preloadPatched ? '<span class="badge ok">已挂载 Hub 引导层</span>' : '<span class="badge warn">未挂载</span>'}</div>
+        </div>
+        <div>
+          <div class="muted">独立更新守护进程 (Job 外常驻)</div>
+          <div>${d.running ? `<span class="badge ok">运行中 (PID ${escapeHtml(d.pid)})</span>` : '<span class="badge warn">未运行</span>'}</div>
         </div>
         <div>
           <div class="muted">当前 app.asar SHA-256</div>
@@ -773,7 +921,7 @@
     const c = preview.conflicts || { errorCount: 0, warningCount: 0, conflicts: [] };
     box.style.display = 'block';
     box.innerHTML = `
-      <div class="plugin-title">🔎 安装预览: ${escapeHtml(m.name)} <span class="badge accent">${escapeHtml(TYPE_LABELS[m.type] || m.type)}</span></div>
+      <div class="plugin-title">安装预览: ${escapeHtml(m.name)} <span class="badge accent">${escapeHtml(TYPE_LABELS[m.type] || m.type)}</span></div>
       <div class="plugin-desc">${escapeHtml(m.description || '')}</div>
       <div class="plugin-meta" style="margin-bottom:8px">
         <span>ID: <code>${escapeHtml(m.id)}</code></span>
@@ -814,7 +962,7 @@
     const p = state.plugins.find((x) => x.id === pluginId);
     if (!p) return;
     state.editingPluginId = pluginId;
-    document.getElementById('settings-modal-title').textContent = `⚙️ 设置 · ${p.name}`;
+    document.getElementById('settings-modal-title').textContent = `设置 · ${p.name}`;
     const body = document.getElementById('settings-modal-body');
     const schema = Array.isArray(p.settingsSchema) ? p.settingsSchema : [];
     const cur = p.settings || {};
@@ -851,7 +999,6 @@
     state.editingPluginId = null;
   }
 
-  // Tab switching
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -867,7 +1014,6 @@
   document.getElementById('log-plugin-filter').addEventListener('change', refreshAll);
   document.getElementById('btn-refresh-logs').addEventListener('click', refreshAll);
 
-  // Plugin list delegated actions
   document.getElementById('plugins-list').addEventListener('click', async (ev) => {
     const btn = ev.target.closest('button[data-act]');
     if (!btn) return;
@@ -913,7 +1059,6 @@
     }
   });
 
-  // Settings modal handlers
   document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
   document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
   document.getElementById('btn-save-settings').addEventListener('click', async () => {
@@ -945,7 +1090,6 @@
     }
   });
 
-  // ZIP drag & upload
   const dropzone = document.getElementById('zip-dropzone');
   const fileInput = document.getElementById('zip-file-input');
   dropzone.addEventListener('click', () => fileInput.click());
@@ -1041,7 +1185,6 @@
     }
   });
 
-  // Core & Guardian controls
   async function runCorePatch() {
     try {
       const res = await api('/api/core/patch', { method: 'POST', body: '{}' });
@@ -1054,16 +1197,21 @@
     }
   }
 
+  async function runApplyAndRelaunch() {
+    if (!confirm('将自动关闭并重启 Antigravity 以应用暂存的核心补丁与全部插件，是否立即执行？')) return;
+    try {
+      const res = await api('/api/core/apply-and-relaunch', { method: 'POST', body: '{}' });
+      showToast(res.message || '正在重启 Antigravity...');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
   document.getElementById('btn-core-patch').addEventListener('click', runCorePatch);
+  document.getElementById('btn-core-apply-relaunch').addEventListener('click', runApplyAndRelaunch);
   document.getElementById('btn-header-repair').addEventListener('click', async () => {
     if (state.status && state.status.hasStagedPatch) {
-      try {
-        const res = await api('/api/core/apply-staged', { method: 'POST', body: '{}' });
-        showToast(res.status === 'applied' ? '暂存补丁已应用' : (res.message || '请关闭客户端后再试'));
-        await refreshAll();
-      } catch (err) {
-        showToast(err.message, true);
-      }
+      await runApplyAndRelaunch();
     } else {
       await runCorePatch();
     }

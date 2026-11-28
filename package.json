@@ -1,6 +1,6 @@
 {
   "name": "ag-plugin-hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Antigravity Plugin Hub — 统一插件宿主、冲突隔离层、应用内插件管理窗口与零重装更新守护器",
   "main": "setup.cjs",
   "license": "MIT",
